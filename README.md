@@ -12,6 +12,16 @@ for speech-to-text, grammar checking and question writing.
 > This is an independent practice tool. It is not affiliated with SHL, and its scores are practice
 > estimates, not official SHL results.
 
+## Three services
+
+| Folder                                          | What it is                                               | Local address             |
+| ----------------------------------------------- | -------------------------------------------------------- | ------------------------- |
+| [`English_learner/`](English_learner/README.md) | Learner web app: sign up, practice, voice test, progress | http://localhost:4200     |
+| [`English_admin/`](English_admin/README.md)     | Admin web app: question bank, AI question writer, users  | http://localhost:4300     |
+| [`English_backend/`](English_backend/README.md) | One API for both apps, the database and the recordings   | http://localhost:3000/api |
+
+Each folder has its own packages, tests and Dockerfile, so it can be built and deployed by itself.
+
 ## Status
 
 | Phase | What                                                             | State   |
@@ -72,7 +82,7 @@ The full roadmap is in [docs/PLAN.md](docs/PLAN.md).
 - **Review my mistakes** rounds; "Report a problem" on any question.
 - **Dashboard:** exam countdown, a practice streak and daily goal (counted in voice answers), the
   best test score, and tips for the voice test.
-- **Admin › Question bank:**
+- **Admin app › Question bank:**
   - Review AI drafts and flagged questions, and preview every type.
   - **Listen** to a question as students hear it.
   - Edit with the same rules as the seed bank. Spoken types (dialogues, stories, topics) are edited
@@ -88,7 +98,7 @@ The full roadmap is in [docs/PLAN.md](docs/PLAN.md).
 
   Nothing reaches students until an admin publishes it.
 
-- **Admin › Users:** a searchable, paginated list of users.
+- **Admin app › Users:** a searchable, paginated list of users.
 - A custom **"soft bento pastel"** design: pastel tiles, the Outfit font, Lucide icons, gentle
   animations, and confetti when you sign up.
 - Desktop sidebar and phone bottom tab bar; light, dark or follow-the-system theme (remembered).
@@ -97,55 +107,67 @@ The full roadmap is in [docs/PLAN.md](docs/PLAN.md).
 
 ## Tech stack
 
-| Part     | Technology                                                                          |
-| -------- | ----------------------------------------------------------------------------------- |
-| Frontend | Angular 22 (standalone components, signals, zoneless) + Angular CDK                 |
-| UI       | Own design system (`client/src/styles`, `client/src/app/ui`), Lucide icons, Outfit  |
-| Backend  | Node.js 22, Express 5, TypeScript, Mongoose 9, Zod, Multer, GridFS (recordings)     |
-| Voice    | Browser speechSynthesis + MediaRecorder; Whisper (OpenAI-compatible) or browser STT |
-| Database | MongoDB 8                                                                           |
-| Auth     | JWT access token (in memory) + rotating httpOnly refresh-token cookie, bcrypt       |
-| Tests    | Vitest + Supertest + mongodb-memory-server (API), Vitest via `ng test` (Angular)    |
-| Tooling  | npm workspaces, ESLint, Prettier, Docker, GitHub Actions                            |
+| Part     | Technology                                                                              |
+| -------- | --------------------------------------------------------------------------------------- |
+| Frontend | Angular 22 (standalone components, signals, zoneless) + Angular CDK                     |
+| UI       | Own design system (`src/styles` and `src/app/ui` in each web app), Lucide icons, Outfit |
+| Backend  | Node.js 22, Express 5, TypeScript, Mongoose 9, Zod, Multer, GridFS (recordings)         |
+| Voice    | Browser speechSynthesis + MediaRecorder; Whisper (OpenAI-compatible) or browser STT     |
+| Database | MongoDB 8                                                                               |
+| Auth     | JWT access token (in memory) + rotating httpOnly refresh-token cookie, bcrypt           |
+| Tests    | Vitest + Supertest + mongodb-memory-server (API), Vitest via `ng test` (Angular)        |
+| Tooling  | ESLint, Prettier, Docker (nginx for the web apps), GitHub Actions                       |
 
 ## Project layout
 
 ```
-client/   Angular app (src/app/core = auth/services, ui = design-system components,
-          layout = shell, features = pages; src/styles = design tokens and global styles)
-server/   Express API (src/modules/<feature>, models, middleware, config) + tests/
-docs/     Plan and design notes
+English_learner/   Angular app for learners (src/app/core = auth/services, ui = design-system
+                   components, layout = shell, features = pages; src/styles = design tokens)
+English_admin/     Angular app for admins, with the same structure
+English_backend/   Express API (src/modules/<feature>, models, middleware, config) + tests/ + seed/
+docs/              Plan and design notes
 ```
+
+The web apps do not share code. `src/app/ui`, `src/styles`, `core/theme`, `core/forms` and
+`core/voice/tts.service.ts` are the same in both, so **copy a fix in one of them to the other app**.
 
 ## Getting started
 
 **You need:** Node.js 22.12 or newer, and MongoDB (Docker is the easiest way to get it).
 
 ```bash
-npm install                                   # installs server + client (npm workspaces)
-docker compose up -d mongo                    # or use your own MongoDB / Atlas
-cp server/.env.example server/.env            # then edit values if needed
-npm run seed:questions                        # loads the question bank (safe to run again)
-npm run seed:admin                            # optional: creates the admin from ADMIN_* in server/.env
-npm run dev                                   # API on :3000, Angular on http://localhost:4200
+npm install                                          # tools for the commands below
+npm run setup                                        # installs the packages of all three services
+docker compose up -d mongo                           # or use your own MongoDB / Atlas
+cp English_backend/.env.example English_backend/.env # then edit values if needed
+npm run seed:questions                               # loads the question bank (safe to run again)
+npm run seed:admin                                   # creates the admin from ADMIN_* in that .env
+npm run dev                                          # starts all three services
 ```
 
-The Angular dev server proxies `/api` to the API, so cookies work without any CORS setup.
+Learners sign up at http://localhost:4200. Admins log in at http://localhost:4300 with the
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` from `English_backend/.env`.
+
+Both Angular dev servers forward `/api` to the API, so cookies work without any CORS setup.
 
 ### Scripts (run from the repo root)
 
-| Command                                                                             | What it does                                           |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `npm run dev`                                                                       | Runs API (auto-restart) and Angular dev server         |
-| `npm test`                                                                          | Runs server and client unit tests                      |
-| `npm run lint`                                                                      | ESLint + type checks for both apps                     |
-| `npm run build`                                                                     | Production builds into `server/dist` and `client/dist` |
-| `npm run format`                                                                    | Formats everything with Prettier                       |
-| `npm run seed:questions`                                                            | Loads `server/seed/questions/*.json` into the database |
-| `npm run seed:admin`                                                                | Creates or updates the admin account                   |
-| `npm run generate:questions -w server -- --type spot_error --tag tenses --count 10` | Writes AI drafts from the command line                 |
+| Command                  | What it does                                                    |
+| ------------------------ | --------------------------------------------------------------- |
+| `npm run setup`          | Clean install of the packages of all three services             |
+| `npm run dev`            | Runs the API (auto-restart) and both Angular dev servers        |
+| `npm test`               | Runs the tests of all three services                            |
+| `npm run lint`           | ESLint + type checks for all three                              |
+| `npm run build`          | Production builds into each service's `dist`                    |
+| `npm run format`         | Formats everything with Prettier                                |
+| `npm run seed:questions` | Loads `English_backend/seed/questions/*.json` into the database |
+| `npm run seed:admin`     | Creates or updates the admin account                            |
 
-Server tests start an in-memory MongoDB automatically. The first run downloads a MongoDB binary; to
+To work on one service, run its own scripts inside its folder, for example `npm start` in
+`English_admin`. To write AI drafts from the command line, run this in `English_backend`:
+`npm run generate:questions -- --type spot_error --tag tenses --count 10`.
+
+API tests start an in-memory MongoDB automatically. The first run downloads a MongoDB binary; to
 use one you already have, set `MONGOMS_SYSTEM_BINARY=/path/to/mongod`.
 
 ## Run everything in Docker
@@ -155,69 +177,76 @@ cp .env.example .env      # set JWT_ACCESS_SECRET to a long random string
 docker compose up --build
 ```
 
-Then open http://localhost:3000. In this mode Express serves the built Angular app and the API from
-one container (`SERVE_CLIENT=true`). Load the question bank once with:
+Then open http://localhost:4200 (learners) or http://localhost:4300 (admins). In each web app's
+container, nginx serves the pages and forwards `/api` to the backend, which is not reachable from
+outside. Load the question bank and create an admin once with:
 
 ```bash
-docker compose exec app node dist/scripts/seed-questions.js
+docker compose exec backend node dist/scripts/seed-questions.js
+docker compose exec -e ADMIN_EMAIL=you@example.com -e ADMIN_PASSWORD=choose-a-password1 backend node dist/scripts/seed-admin.js
 ```
+
+To run a web app against a backend somewhere else, set `BACKEND_URL` on its container, for example
+`BACKEND_URL=https://api.example.com`.
 
 ## Configuration
 
 All server settings are environment variables, checked at startup. They are documented in
-[server/.env.example](server/.env.example). The important ones:
+[English_backend/.env.example](English_backend/.env.example). The important ones:
 
-| Variable                   | Purpose                                                                           |
-| -------------------------- | --------------------------------------------------------------------------------- |
-| `MONGO_URI`                | MongoDB connection string                                                         |
-| `JWT_ACCESS_SECRET`        | Signs access tokens; at least 32 random characters                                |
-| `ACCESS_TOKEN_TTL`         | Access token lifetime (default `15m`)                                             |
-| `REFRESH_TOKEN_TTL_DAYS`   | How long a login lasts without activity (default `7`)                             |
-| `COOKIE_SECURE`            | `true` when served over HTTPS                                                     |
-| `COOKIE_SAMESITE`          | `lax` (default); `none` if the client and API are on different sites              |
-| `APP_URL`                  | Public app URL, used in password-reset emails                                     |
-| `SMTP_URL`                 | Optional SMTP server for emails, e.g. a free Brevo or Gmail account               |
-| `TRUST_PROXY`              | `true` behind a reverse proxy (Render, Railway, nginx)                            |
-| `LLM_BASE_URL`             | Optional AI writer: any OpenAI-compatible API (see below)                         |
-| `LLM_MODEL`                | Model id for the AI writer                                                        |
-| `LLM_API_KEY`              | API key for the AI writer (not needed for a local Ollama)                         |
-| `LANGUAGETOOL_URL`         | Optional grammar check for AI drafts and topic talk, e.g. `http://localhost:8010` |
-| `STT_BASE_URL`             | Optional Whisper speech-to-text: any OpenAI-compatible API                        |
-| `STT_MODEL`                | Whisper model id, e.g. `whisper-large-v3-turbo` on Groq                           |
-| `STT_API_KEY`              | API key for speech-to-text (not needed for a local server)                        |
-| `RECORDING_RETENTION_DAYS` | Recordings are deleted after this many days (default `60`)                        |
+| Variable                   | Purpose                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `MONGO_URI`                | MongoDB connection string                                                                               |
+| `JWT_ACCESS_SECRET`        | Signs access tokens; at least 32 random characters                                                      |
+| `ACCESS_TOKEN_TTL`         | Access token lifetime (default `15m`)                                                                   |
+| `REFRESH_TOKEN_TTL_DAYS`   | How long a login lasts without activity (default `7`)                                                   |
+| `COOKIE_SECURE`            | `true` when served over HTTPS                                                                           |
+| `COOKIE_SAMESITE`          | `lax` (default); `none` if the web apps and API are on different sites                                  |
+| `LEARNER_APP_URL`          | Public address of the learner app: allowed to call the API (CORS) and used in its password-reset emails |
+| `ADMIN_APP_URL`            | The same for the admin app                                                                              |
+| `SMTP_URL`                 | Optional SMTP server for emails, e.g. a free Brevo or Gmail account                                     |
+| `TRUST_PROXY`              | `true` behind a reverse proxy (Render, Railway, nginx)                                                  |
+| `LLM_BASE_URL`             | Optional AI writer: any OpenAI-compatible API (see below)                                               |
+| `LLM_MODEL`                | Model id for the AI writer                                                                              |
+| `LLM_API_KEY`              | API key for the AI writer (not needed for a local Ollama)                                               |
+| `LANGUAGETOOL_URL`         | Optional grammar check for AI drafts and topic talk, e.g. `http://localhost:8010`                       |
+| `STT_BASE_URL`             | Optional Whisper speech-to-text: any OpenAI-compatible API                                              |
+| `STT_MODEL`                | Whisper model id, e.g. `whisper-large-v3-turbo` on Groq                                                 |
+| `STT_API_KEY`              | API key for speech-to-text (not needed for a local server)                                              |
+| `RECORDING_RETENTION_DAYS` | Recordings are deleted after this many days (default `60`)                                              |
 
 ## API (so far)
 
-| Method      | Path                                 | Notes                                                                      |
-| ----------- | ------------------------------------ | -------------------------------------------------------------------------- |
-| GET         | `/api/health`                        | API + database status                                                      |
-| POST        | `/api/auth/register`                 | Returns `{ user, accessToken }` + sets cookie                              |
-| POST        | `/api/auth/login`                    | Same response as register                                                  |
-| POST        | `/api/auth/refresh`                  | Uses the refresh cookie; rotates it                                        |
-| POST        | `/api/auth/logout`                   | Revokes the refresh token                                                  |
-| GET         | `/api/auth/me`                       | Current user (Bearer token)                                                |
-| POST        | `/api/auth/forgot-password`          | Always 200, so emails can't be discovered                                  |
-| POST        | `/api/auth/reset-password`           | Single-use token from the email                                            |
-| POST        | `/api/auth/change-password`          | Ends other sessions                                                        |
-| GET / PATCH | `/api/users/me`                      | Read / update profile                                                      |
-| GET         | `/api/admin/users`                   | Admin only; `?q=&role=&page=&limit=`                                       |
-| GET         | `/api/practice/voice/catalog`        | Per task: questions, done, best and average score                          |
-| GET         | `/api/practice/voice/config`         | `{ stt: "whisper" \| "browser" }`                                          |
-| POST        | `/api/practice/sessions`             | `{ task, count, difficulty? }`, `{ mode: "review" }` or `{ mode: "test" }` |
-| GET         | `/api/practice/sessions/:id`         | Resume: prompts to play (never the answers) and results so far             |
-| POST        | `/api/practice/sessions/:id/answers` | Multipart: `audio` + `questionId`, `durationMs` (+ browser transcript)     |
-| POST        | `/api/practice/sessions/:id/finish`  | Score, band, skills, parts (tests) and every answer                        |
-| GET         | `/api/practice/tests`                | Your voice tests with scores                                               |
-| GET         | `/api/recordings/:id`                | A stored answer (owner or admin only; supports Range)                      |
-| GET         | `/api/users/me/stats?tz=`            | Streak, daily goal, totals (in your time zone)                             |
-| POST        | `/api/questions/:id/report`          | Flag a question for review                                                 |
-| GET         | `/api/admin/questions`               | Admin: list by status/type/topic + counts                                  |
-| GET         | `/api/admin/questions/ai-status`     | Admin: is the AI writer configured?                                        |
-| POST        | `/api/admin/questions/generate`      | Admin: AI drafts `{ type, tag, difficulty, count }`                        |
-| PUT         | `/api/admin/questions/:id`           | Admin: replace content (validated)                                         |
-| POST        | `/api/admin/questions/:id/status`    | Admin: publish / retire / back to draft                                    |
-| POST        | `/api/admin/questions/bulk-status`   | Admin: same for many questions                                             |
+| Method      | Path                                 | Notes                                                                         |
+| ----------- | ------------------------------------ | ----------------------------------------------------------------------------- |
+| GET         | `/api/health`                        | API + database status                                                         |
+| POST        | `/api/auth/register`                 | Returns `{ user, accessToken }` + sets cookie                                 |
+| POST        | `/api/auth/login`                    | Same response as register                                                     |
+| POST        | `/api/auth/refresh`                  | Uses the refresh cookie; rotates it                                           |
+| POST        | `/api/auth/logout`                   | Revokes the refresh token                                                     |
+| GET         | `/api/auth/me`                       | Current user (Bearer token)                                                   |
+| POST        | `/api/auth/forgot-password`          | Always 200, so emails can't be discovered                                     |
+| POST        | `/api/auth/reset-password`           | Single-use token from the email                                               |
+| POST        | `/api/auth/change-password`          | Ends other sessions                                                           |
+|             | `/api/admin/auth/*`                  | The same routes for the admin app: admins only, no `register`, its own cookie |
+| GET / PATCH | `/api/users/me`                      | Read / update profile                                                         |
+| GET         | `/api/admin/users`                   | Admin only; `?q=&role=&page=&limit=`                                          |
+| GET         | `/api/practice/voice/catalog`        | Per task: questions, done, best and average score                             |
+| GET         | `/api/practice/voice/config`         | `{ stt: "whisper" \| "browser" }`                                             |
+| POST        | `/api/practice/sessions`             | `{ task, count, difficulty? }`, `{ mode: "review" }` or `{ mode: "test" }`    |
+| GET         | `/api/practice/sessions/:id`         | Resume: prompts to play (never the answers) and results so far                |
+| POST        | `/api/practice/sessions/:id/answers` | Multipart: `audio` + `questionId`, `durationMs` (+ browser transcript)        |
+| POST        | `/api/practice/sessions/:id/finish`  | Score, band, skills, parts (tests) and every answer                           |
+| GET         | `/api/practice/tests`                | Your voice tests with scores                                                  |
+| GET         | `/api/recordings/:id`                | A stored answer (owner or admin only; supports Range)                         |
+| GET         | `/api/users/me/stats?tz=`            | Streak, daily goal, totals (in your time zone)                                |
+| POST        | `/api/questions/:id/report`          | Flag a question for review                                                    |
+| GET         | `/api/admin/questions`               | Admin: list by status/type/topic + counts                                     |
+| GET         | `/api/admin/questions/ai-status`     | Admin: is the AI writer configured?                                           |
+| POST        | `/api/admin/questions/generate`      | Admin: AI drafts `{ type, tag, difficulty, count }`                           |
+| PUT         | `/api/admin/questions/:id`           | Admin: replace content (validated)                                            |
+| POST        | `/api/admin/questions/:id/status`    | Admin: publish / retire / back to draft                                       |
+| POST        | `/api/admin/questions/bulk-status`   | Admin: same for many questions                                                |
 
 Errors always look like `{ "error": { "code", "message", "details"? } }`; validation errors include
 `details.fields` with a message per field.
@@ -236,7 +265,7 @@ before publishing.
 
 ### Turning on the AI writer (free)
 
-Set three values in `server/.env` and restart the API:
+Set three values in `English_backend/.env` and restart the API:
 
 | Provider                  | `LLM_BASE_URL`                                            | `LLM_API_KEY`             |
 | ------------------------- | --------------------------------------------------------- | ------------------------- |
@@ -275,18 +304,18 @@ Scores are practice estimates, worked out on the server from the transcript and 
 
 ## Question bank
 
-Questions live in `server/seed/questions/*.json`: 325 original items. That is 194 spoken items (read
+Questions live in `English_backend/seed/questions/*.json`: 325 original items. That is 194 spoken items (read
 aloud, repeat, short answers, sentence builds, conversations, stories and topics) plus the
 fill-in-the-blank and spot-the-error items, which are reused as "Listen & complete" and "Listen &
 correct". Each item is checked by the same Zod rules the API uses
-(`server/src/modules/questions/question.schemas.ts`), for example:
+(`English_backend/src/modules/questions/question.schemas.ts`), for example:
 
 - exactly one `___` blank;
 - spot-the-error corrections may only change the marked part;
 - sentence-build phrases must use exactly the words of the sentence, in a jumbled order;
 - stories need at least 35 words and 3–6 key points.
 
-The server tests fail if any seed item breaks a rule.
+The API tests fail if any seed item breaks a rule.
 
 ## Security notes
 
@@ -295,6 +324,9 @@ The server tests fail if any seed item breaks a rule.
 - The access token lives only in memory. The refresh token is an httpOnly cookie, stored as a
   SHA-256 hash and rotated on every use. If an old token is reused, every session of that user is
   revoked.
+- The two web apps have separate logins. Each has its own cookie and sessions, so a session from one
+  cannot be used in the other. Only admins can log in to the admin app, and the role is checked again
+  on every refresh and every admin API call.
 - Rate limits on login, register and password reset; Helmet security headers; CORS allowlist; Zod
   validation on every input.
 - Answer keys (accepted answers, corrections, missing words) are never sent to the browser before

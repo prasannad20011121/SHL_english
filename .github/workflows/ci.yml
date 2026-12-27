@@ -9,8 +9,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Lint, test and build
+  format:
+    name: Formatting
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -20,18 +20,43 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run format:check
+
+  # Each service is checked on its own, with only its own packages installed.
+  service:
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [English_backend, English_learner, English_admin]
+    defaults:
+      run:
+        working-directory: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ${{ matrix.service }}/package-lock.json
+      - run: npm ci
       - run: npm run lint
       - name: Cache MongoDB test binary
+        if: matrix.service == 'English_backend'
         uses: actions/cache@v4
         with:
           path: ~/.cache/mongodb-binaries
-          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('English_backend/package-lock.json') }}
       - run: npm test
       - run: npm run build
 
   docker:
-    name: Docker image builds
+    name: Docker image (${{ matrix.service }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [English_backend, English_learner, English_admin]
     steps:
       - uses: actions/checkout@v5
-      - run: docker build -t shl-english-practice .
+      - run: docker build ${{ matrix.service }}

@@ -107,7 +107,8 @@ rule-based fallback.
 ## 4. Architecture
 
 ```
-Angular SPA ──HTTPS/REST──► Express API ──► MongoDB (users, questions, sessions, responses, GridFS audio)
+Learner app ─┐
+Admin app ───┴─HTTPS/REST──► Express API ──► MongoDB (users, questions, sessions, responses, GridFS audio)
      ▲                         │
      │ Socket.IO               ├─► Agenda job "evaluate-response"
      └── "evaluation:done" ◄───┤      ├─ ffmpeg → 16 kHz WAV
@@ -134,7 +135,7 @@ for short items) → UPLOADING → FEEDBACK (practice) | NEXT (mock)`.
 5. Failures: up to 3 retries with backoff; if the LLM fails, keep the rule-based scores and mark
    `feedbackPartial: true`.
 
-## 6. Scoring rules (`server/src/services/evaluation/`)
+## 6. Scoring rules (`English_backend/src/services/evaluation/`)
 
 - **Text normalisation** (`normalize.ts`): lowercase, strip punctuation, expand contractions,
   numbers → words.
@@ -160,7 +161,7 @@ improvedAnswer, tips[] }`. The transcript is sent as data, never as instructions
 - **Overall score**: weighted per skill → 0–100 → rough CEFR band. The report says clearly that this is
   a practice estimate, not an official SHL score.
 
-## 7. Data model (Mongoose, `server/src/models/`)
+## 7. Data model (Mongoose, `English_backend/src/models/`)
 
 - **User**: name, email (unique), passwordHash, role (`student|admin`), college, targetExamDate,
   consentAudioAt, settings (TTS accent), timestamps.
@@ -190,7 +191,8 @@ before the answer is submitted; DTO mappers strip them.
 
 - **Auth** (built): `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`,
   `GET /auth/me`, `POST /auth/forgot-password`, `/auth/reset-password`, `/auth/change-password`.
-  **Users** (built): `GET|PATCH /users/me`. **Admin** (built): `GET /admin/users`.
+  **Users** (built): `GET|PATCH /users/me`. **Admin** (built): `GET /admin/users`, and the admin app's
+  own login under `/admin/auth` (same routes, admins only, no register).
 - **Practice**: `GET /practice/sections` (counts and progress per type); `POST /practice/sessions`
   `{type, count, difficulty?, tags?}`.
 - **Mock**: `GET /tests/templates`, `POST /tests/:templateId/start`.
@@ -204,7 +206,10 @@ before the answer is submitted; DTO mappers strip them.
   `POST /admin/questions/generate`, `POST /admin/questions/:id/tts`, CRUD `/admin/templates`,
   `GET /admin/students`, `GET /admin/analytics`.
 
-## 9. Angular frontend (`client/src/app/`)
+## 9. Angular frontends (`English_learner/src/app/`, `English_admin/src/app/`)
+
+Two separate apps with the same structure. `admin/` below lives in `English_admin`, everything else in
+`English_learner`; `core/`, `ui/` and the login pages exist in both.
 
 ```
 core/      auth.service, token interceptor, error interceptor, auth & role guards, api/*.service, socket.service
@@ -230,8 +235,9 @@ mock players). Layout is responsive and mobile-first, because many students prac
 
 ```
 English/
-  client/                Angular app
-  server/
+  English_learner/       Angular app for learners
+  English_admin/         Angular app for admins
+  English_backend/       Express API for both
     src/ config/ models/ routes/ controllers/ middleware/ (auth, role, upload, validate, error)
          services/ speech/ (stt.adapter.ts, groq|whisper-local providers)
                    llm/ (llm.adapter.ts, prompts/)
@@ -243,7 +249,7 @@ English/
     seed/ (questions/*.json, templates/*.json, seed.ts)
     tests/
   docs/PLAN.md
-  docker-compose.yml     mongo, server, client, languagetool, (optional) faster-whisper, ollama
+  docker-compose.yml     mongo, backend, learner, admin, languagetool, (optional) faster-whisper, ollama
   .env.example  .github/workflows/ci.yml  README.md
 ```
 

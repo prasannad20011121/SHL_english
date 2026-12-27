@@ -1,5 +1,6 @@
 # Local development:   docker compose up -d mongo      (then `npm run dev`)
-# Full app in Docker:  cp .env.example .env && docker compose up --build   → http://localhost:3000
+# Everything in Docker:  cp .env.example .env && docker compose up --build
+#   learner app → http://localhost:4200     admin app → http://localhost:4300
 # Grammar checker (needed from Phase 5):  docker compose --profile ai up -d languagetool
 
 services:
@@ -16,22 +17,40 @@ services:
       timeout: 5s
       retries: 10
 
-  app:
-    build: .
+  # Not published to the host: both web apps forward /api to it.
+  backend:
+    build: ./English_backend
     restart: unless-stopped
-    ports:
-      - '3000:3000'
     environment:
       MONGO_URI: mongodb://mongo:27017/shl_english
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env (see .env.example)}
-      APP_URL: ${APP_URL:-http://localhost:3000}
-      CLIENT_ORIGIN: ${APP_URL:-http://localhost:3000}
+      LEARNER_APP_URL: ${LEARNER_APP_URL:-http://localhost:4200}
+      ADMIN_APP_URL: ${ADMIN_APP_URL:-http://localhost:4300}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      TRUST_PROXY: ${TRUST_PROXY:-false}
+      # Requests always come through nginx, so the real client address is in X-Forwarded-For.
+      TRUST_PROXY: 'true'
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-SHL English Practice <no-reply@example.com>}
     depends_on:
       mongo:
+        condition: service_healthy
+
+  learner:
+    build: ./English_learner
+    restart: unless-stopped
+    ports:
+      - '4200:8080'
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  admin:
+    build: ./English_admin
+    restart: unless-stopped
+    ports:
+      - '4300:8080'
+    depends_on:
+      backend:
         condition: service_healthy
 
   # Open-source grammar checker used to score spoken answers (Phase 5). Needs ~1 GB RAM.
