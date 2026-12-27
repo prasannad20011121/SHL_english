@@ -43,7 +43,6 @@ export class Shell {
 
   protected readonly appName = APP_NAME;
   protected readonly user = this.auth.user;
-  protected readonly isAdmin = this.auth.isAdmin;
   protected readonly firstName = computed(() => this.user()?.name.split(/\s+/)[0] ?? '');
 
   protected readonly isHandset = toSignal(
@@ -63,11 +62,6 @@ export class Shell {
   protected readonly accountNav: NavItem[] = [
     { label: 'Mic check', short: 'Mic', icon: 'lucideHeadphones', link: '/mic-check' },
     { label: 'Profile', short: 'Profile', icon: 'lucideUser', link: '/profile' },
-  ];
-
-  protected readonly adminNav: NavItem[] = [
-    { label: 'Questions', short: 'Questions', icon: 'lucideBookOpen', link: '/admin/questions' },
-    { label: 'Users', short: 'Users', icon: 'lucideUsers', link: '/admin/users' },
   ];
 
   /** Phone bottom bar: Home, Practice, Test, Profile. */

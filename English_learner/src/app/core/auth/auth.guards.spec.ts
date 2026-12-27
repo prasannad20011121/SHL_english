@@ -9,9 +9,9 @@ import {
   type RouterStateSnapshot,
 } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { authGuard, guestGuard, roleGuard } from './auth.guards';
+import { authGuard, guestGuard } from './auth.guards';
 import { AuthService } from './auth.service';
-import { authResponse, testUser } from '../testing/fixtures';
+import { authResponse } from '../testing/fixtures';
 
 describe('route guards', () => {
   const route = {} as ActivatedRouteSnapshot;
@@ -19,12 +19,10 @@ describe('route guards', () => {
   const run = (guard: typeof authGuard) => TestBed.runInInjectionContext(() => guard(route, state));
   const urlOf = (result: unknown) => TestBed.inject(Router).serializeUrl(result as UrlTree);
 
-  async function logIn(role: 'student' | 'admin') {
+  async function logIn() {
     const auth = TestBed.inject(AuthService);
     const done = firstValueFrom(auth.login('a@example.com', 'secret123'));
-    TestBed.inject(HttpTestingController)
-      .expectOne('/api/auth/login')
-      .flush(authResponse('t', { ...testUser, role }));
+    TestBed.inject(HttpTestingController).expectOne('/api/auth/login').flush(authResponse());
     await done;
   }
 
@@ -44,23 +42,13 @@ describe('route guards', () => {
   });
 
   it('authGuard lets logged-in users through', async () => {
-    await logIn('student');
+    await logIn();
     expect(run(authGuard)).toBe(true);
   });
 
   it('guestGuard sends logged-in users to the dashboard', async () => {
     expect(run(guestGuard)).toBe(true);
-    await logIn('student');
+    await logIn();
     expect(urlOf(run(guestGuard))).toBe('/dashboard');
-  });
-
-  it('roleGuard only lets admins in', async () => {
-    await logIn('student');
-    expect(urlOf(run(roleGuard('admin')))).toBe('/dashboard');
-  });
-
-  it('roleGuard allows the right role', async () => {
-    await logIn('admin');
-    expect(run(roleGuard('admin'))).toBe(true);
   });
 });

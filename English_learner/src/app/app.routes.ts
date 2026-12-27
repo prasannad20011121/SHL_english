@@ -1,7 +1,9 @@
 import type { Routes } from '@angular/router';
-import { authGuard, guestGuard, roleGuard } from './core/auth/auth.guards';
+import { authGuard, guestGuard } from './core/auth/auth.guards';
 
 export const routes: Routes = [
+  // Must come first: the layouts below also match an empty path, and would show without a page.
+  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   {
     // Login, sign-up and password pages share the split-screen auth layout.
     path: '',
@@ -43,7 +45,6 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./layout/shell/shell').then((m) => m.Shell),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       {
         path: 'dashboard',
         title: 'Dashboard',
@@ -82,22 +83,6 @@ export const routes: Routes = [
         path: 'profile',
         title: 'Profile',
         loadComponent: () => import('./features/profile/profile').then((m) => m.ProfilePage),
-      },
-      {
-        path: 'admin/questions',
-        title: 'Question bank',
-        canActivate: [roleGuard('admin')],
-        loadComponent: () =>
-          import('./features/admin/admin-questions/admin-questions').then(
-            (m) => m.AdminQuestionsPage,
-          ),
-      },
-      {
-        path: 'admin/users',
-        title: 'Users',
-        canActivate: [roleGuard('admin')],
-        loadComponent: () =>
-          import('./features/admin/admin-users/admin-users').then((m) => m.AdminUsersPage),
       },
     ],
   },

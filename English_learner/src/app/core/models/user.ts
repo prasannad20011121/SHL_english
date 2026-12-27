@@ -36,13 +36,6 @@ export interface ProfileUpdate {
   settings?: { ttsAccent?: TtsAccent };
 }
 
-export interface Page<T> {
-  items: T[];
-  total: number;
-  page: number;
-  limit: number;
-}
-
 export const TTS_ACCENT_LABELS: Record<TtsAccent, string> = {
   'en-IN': 'Indian English',
   'en-US': 'American English',

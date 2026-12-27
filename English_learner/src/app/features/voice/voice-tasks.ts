@@ -1,6 +1,7 @@
 import type { AppIcon } from '../../core/icons';
 import type { Skill, VoiceTask } from '../../core/models/voice';
-import type { Tone } from '../../shared/questions/question-types';
+
+export type Tone = 'lavender' | 'mint' | 'peach' | 'butter' | 'sky' | 'rose';
 
 export interface TaskInfo {
   title: string;
