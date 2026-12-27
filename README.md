@@ -128,8 +128,9 @@ English_backend/   Express API (src/modules/<feature>, models, middleware, confi
 docs/              Plan and design notes
 ```
 
-The web apps do not share code. `src/app/ui`, `src/styles`, `core/theme`, `core/forms` and
-`core/voice/tts.service.ts` are the same in both, so **copy a fix in one of them to the other app**.
+The web apps do not share code, but `src/app/ui`, `src/styles`, `core/theme`, `core/forms` and
+`core/voice/tts.service.ts` started as copies, with the parts an app does not need left out. **Make a
+fix in one of them in the other app too**, and copy only the change, not the whole file.
 
 ## Getting started
 
@@ -142,7 +143,7 @@ docker compose up -d mongo                           # or use your own MongoDB /
 cp English_backend/.env.example English_backend/.env # then edit values if needed
 npm run seed:questions                               # loads the question bank (safe to run again)
 npm run seed:admin                                   # creates the admin from ADMIN_* in that .env
-npm run dev                                          # starts all three services
+npm start                                            # starts all three services
 ```
 
 Learners sign up at http://localhost:4200. Admins log in at http://localhost:4300 with the
@@ -152,16 +153,16 @@ Both Angular dev servers forward `/api` to the API, so cookies work without any 
 
 ### Scripts (run from the repo root)
 
-| Command                  | What it does                                                    |
-| ------------------------ | --------------------------------------------------------------- |
-| `npm run setup`          | Clean install of the packages of all three services             |
-| `npm run dev`            | Runs the API (auto-restart) and both Angular dev servers        |
-| `npm test`               | Runs the tests of all three services                            |
-| `npm run lint`           | ESLint + type checks for all three                              |
-| `npm run build`          | Production builds into each service's `dist`                    |
-| `npm run format`         | Formats everything with Prettier                                |
-| `npm run seed:questions` | Loads `English_backend/seed/questions/*.json` into the database |
-| `npm run seed:admin`     | Creates or updates the admin account                            |
+| Command                        | What it does                                                                 |
+| ------------------------------ | ---------------------------------------------------------------------------- |
+| `npm run setup`                | Clean install of the packages of all three services                          |
+| `npm start` (or `npm run dev`) | Runs the API and both web apps; all three pick up code changes by themselves |
+| `npm test`                     | Runs the tests of all three services                                         |
+| `npm run lint`                 | ESLint + type checks for all three                                           |
+| `npm run build`                | Production builds into each service's `dist`                                 |
+| `npm run format`               | Formats everything with Prettier                                             |
+| `npm run seed:questions`       | Loads `English_backend/seed/questions/*.json` into the database              |
+| `npm run seed:admin`           | Creates or updates the admin account                                         |
 
 To work on one service, run its own scripts inside its folder, for example `npm start` in
 `English_admin`. To write AI drafts from the command line, run this in `English_backend`:

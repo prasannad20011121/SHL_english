@@ -8,7 +8,8 @@
   },
   "scripts": {
     "setup": "npm --prefix English_backend ci && npm --prefix English_learner ci && npm --prefix English_admin ci",
-    "dev": "concurrently -k -n backend,learner,admin -c blue,magenta,green \"npm --prefix English_backend run dev\" \"npm --prefix English_learner start\" \"npm --prefix English_admin start\"",
+    "start": "concurrently -k -n backend,learner,admin -c blue,magenta,green \"npm --prefix English_backend start\" \"npm --prefix English_learner start\" \"npm --prefix English_admin start\"",
+    "dev": "npm start",
     "build": "npm --prefix English_backend run build && npm --prefix English_learner run build && npm --prefix English_admin run build",
     "test": "npm --prefix English_backend test && npm --prefix English_learner test && npm --prefix English_admin test",
     "lint": "npm --prefix English_backend run lint && npm --prefix English_learner run lint && npm --prefix English_admin run lint",
