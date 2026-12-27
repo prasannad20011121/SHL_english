@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
@@ -45,25 +43,7 @@ export function createApp(): Express {
   app.use('/api', apiRouter);
   app.use('/api', notFound);
 
-  if (env.SERVE_CLIENT) serveClient(app);
-
   app.use(notFound);
   app.use(errorHandler);
   return app;
-}
-
-/** Serves the built Angular app, falling back to index.html for client-side routes. */
-function serveClient(app: Express): void {
-  const dist = path.resolve(env.CLIENT_DIST);
-  const indexHtml = path.join(dist, 'index.html');
-  if (!existsSync(indexHtml)) {
-    logger.warn({ dist }, 'SERVE_CLIENT is on but the client build was not found');
-    return;
-  }
-  app.use(express.static(dist, { index: false, maxAge: '7d' }));
-  app.use((req, res, next) => {
-    if ((req.method !== 'GET' && req.method !== 'HEAD') || !req.accepts('html')) return next();
-    res.setHeader('Cache-Control', 'no-cache');
-    res.sendFile(indexHtml);
-  });
 }

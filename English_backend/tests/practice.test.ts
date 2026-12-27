@@ -231,7 +231,8 @@ describe('voice practice', () => {
       .expect(200);
     expect(config.body.stt).toBe('whisper');
 
-    const { body } = await start(token, { task: 'repeat', count: 5 });
+    // 10 is more than the bank holds, so every sentence is drawn, including the one below.
+    const { body } = await start(token, { task: 'repeat', count: 10 });
     const prompt = body.prompts.find((p: { speak: { text: string }[] }) =>
       p.speak[0]!.text.startsWith('The bus'),
     );

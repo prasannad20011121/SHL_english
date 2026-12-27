@@ -1,7 +1,11 @@
 import type { Types } from 'mongoose';
-import { env } from '../../config/env.js';
+import { appUrls, env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
-import { RefreshToken, type RevokeReason } from '../../models/refresh-token.model.js';
+import {
+  RefreshToken,
+  type ClientApp,
+  type RevokeReason,
+} from '../../models/refresh-token.model.js';
 import { User, toPublicUser, type PublicUser, type UserDoc } from '../../models/user.model.js';
 import { mailer } from '../../services/mail/mailer.js';
 import { AppError } from '../../utils/app-error.js';
@@ -34,11 +38,15 @@ const invalidCredentials = () =>
 const sessionExpired = () =>
   AppError.unauthorized('Your session has expired. Please log in again.', 'SESSION_EXPIRED');
 
-async function issueSession(user: UserDoc, meta: ClientMeta): Promise<Session> {
+/** Everyone can use the learner app; the admin app is for admins only. */
+const canUse = (app: ClientApp, user: UserDoc) => app === 'learner' || user.role === 'admin';
+
+async function issueSession(app: ClientApp, user: UserDoc, meta: ClientMeta): Promise<Session> {
   const refreshToken = randomToken();
   const refreshExpiresAt = new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * DAY_MS);
   await RefreshToken.create({
     userId: user._id,
+    app,
     tokenHash: sha256(refreshToken),
     expiresAt: refreshExpiresAt,
     userAgent: meta.userAgent?.slice(0, 300),
@@ -62,6 +70,7 @@ export async function revokeAllSessions(
   );
 }
 
+/** Learner app only. */
 export async function register(input: RegisterInput, meta: ClientMeta): Promise<Session> {
   if (await User.exists({ email: input.email })) {
     throw new AppError(409, 'EMAIL_TAKEN', 'An account with this email already exists.', {
@@ -78,10 +87,10 @@ export async function register(input: RegisterInput, meta: ClientMeta): Promise<
     role: 'student',
     lastLoginAt: new Date(),
   });
-  return issueSession(user, meta);
+  return issueSession('learner', user, meta);
 }
 
-export async function login(input: LoginInput, meta: ClientMeta): Promise<Session> {
+export async function login(app: ClientApp, input: LoginInput, meta: ClientMeta): Promise<Session> {
   const user = await User.findOne({ email: input.email }).select('+passwordHash');
   if (!user) {
     await burnPasswordCheck(input.password);
@@ -90,24 +99,32 @@ export async function login(input: LoginInput, meta: ClientMeta): Promise<Sessio
   if (!(await verifyPassword(input.password, user.passwordHash))) {
     throw invalidCredentials();
   }
+  // Only after the password is checked, so this cannot be used to find out who is an admin.
+  if (!canUse(app, user)) {
+    throw new AppError(403, 'ADMIN_ONLY', 'This account does not have admin access.');
+  }
   user.lastLoginAt = new Date();
   await user.save();
-  return issueSession(user, meta);
+  return issueSession(app, user, meta);
 }
 
 /** Exchanges a refresh token for a new access token, rotating the refresh token. */
-export async function refresh(token: string | undefined, meta: ClientMeta): Promise<Session> {
+export async function refresh(
+  app: ClientApp,
+  token: string | undefined,
+  meta: ClientMeta,
+): Promise<Session> {
   if (!token) throw sessionExpired();
   const now = new Date();
   const tokenHash = sha256(token);
 
   const current = await RefreshToken.findOneAndUpdate(
-    { tokenHash, revokedAt: null, expiresAt: { $gt: now } },
+    { tokenHash, app, revokedAt: null, expiresAt: { $gt: now } },
     { revokedAt: now, revokedReason: 'rotated' },
   );
 
   if (!current) {
-    const existing = await RefreshToken.findOne({ tokenHash });
+    const existing = await RefreshToken.findOne({ tokenHash, app });
     if (!existing || existing.expiresAt <= now || existing.revokedReason !== 'rotated') {
       // Unknown, expired, or ended by logout / password change.
       throw sessionExpired();
@@ -125,13 +142,13 @@ export async function refresh(token: string | undefined, meta: ClientMeta): Prom
     }
     // Harmless race between tabs: let this one continue with a fresh token.
     const user = await User.findById(existing.userId);
-    if (!user) throw sessionExpired();
-    return issueSession(user, meta);
+    if (!user || !canUse(app, user)) throw sessionExpired();
+    return issueSession(app, user, meta);
   }
 
   const user = await User.findById(current.userId);
-  if (!user) throw sessionExpired();
-  const session = await issueSession(user, meta);
+  if (!user || !canUse(app, user)) throw sessionExpired();
+  const session = await issueSession(app, user, meta);
   await RefreshToken.updateOne(
     { _id: current._id },
     { replacedByHash: sha256(session.refreshToken) },
@@ -139,10 +156,10 @@ export async function refresh(token: string | undefined, meta: ClientMeta): Prom
   return session;
 }
 
-export async function logout(token: string | undefined): Promise<void> {
+export async function logout(app: ClientApp, token: string | undefined): Promise<void> {
   if (!token) return;
   await RefreshToken.updateOne(
-    { tokenHash: sha256(token), revokedAt: null },
+    { tokenHash: sha256(token), app, revokedAt: null },
     { revokedAt: new Date(), revokedReason: 'logout' },
   );
 }
@@ -154,16 +171,16 @@ export async function getUser(userId: string): Promise<PublicUser> {
 }
 
 /** Always resolves, whether or not the email exists, so accounts cannot be discovered. */
-export async function requestPasswordReset(email: string): Promise<void> {
+export async function requestPasswordReset(app: ClientApp, email: string): Promise<void> {
   const user = await User.findOne({ email });
-  if (!user) return;
+  if (!user || !canUse(app, user)) return;
 
   const token = randomToken(32);
   user.passwordResetTokenHash = sha256(token);
   user.passwordResetExpires = new Date(Date.now() + RESET_TOKEN_TTL_MS);
   await user.save();
 
-  const link = `${env.APP_URL.replace(/\/$/, '')}/reset-password?token=${encodeURIComponent(token)}`;
+  const link = `${appUrls[app].replace(/\/$/, '')}/reset-password?token=${encodeURIComponent(token)}`;
   try {
     await mailer.send({
       to: user.email,
@@ -179,6 +196,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
 }
 
 export async function resetPassword(
+  app: ClientApp,
   token: string,
   password: string,
   meta: ClientMeta,
@@ -187,7 +205,7 @@ export async function resetPassword(
     passwordResetTokenHash: sha256(token),
     passwordResetExpires: { $gt: new Date() },
   });
-  if (!user) {
+  if (!user || !canUse(app, user)) {
     throw new AppError(400, 'INVALID_RESET_TOKEN', 'This reset link is invalid or has expired.');
   }
   user.passwordHash = await hashPassword(password);
@@ -196,11 +214,12 @@ export async function resetPassword(
   user.passwordChangedAt = new Date();
   await user.save();
   await revokeAllSessions(user._id, 'password_change');
-  return issueSession(user, meta);
+  return issueSession(app, user, meta);
 }
 
 /** Changes the password and ends all other sessions; returns a fresh session for this device. */
 export async function changePassword(
+  app: ClientApp,
   userId: string,
   currentPassword: string,
   newPassword: string,
@@ -208,6 +227,7 @@ export async function changePassword(
 ): Promise<Session> {
   const user = await User.findById(userId).select('+passwordHash');
   if (!user) throw AppError.unauthorized('Your account no longer exists.', 'USER_NOT_FOUND');
+  if (!canUse(app, user)) throw AppError.forbidden();
   if (!(await verifyPassword(currentPassword, user.passwordHash))) {
     throw new AppError(400, 'WRONG_PASSWORD', 'Current password is incorrect.', {
       fields: { currentPassword: 'Current password is incorrect' },
@@ -217,5 +237,5 @@ export async function changePassword(
   user.passwordChangedAt = new Date();
   await user.save();
   await revokeAllSessions(user._id, 'password_change');
-  return issueSession(user, meta);
+  return issueSession(app, user, meta);
 }

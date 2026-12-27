@@ -9,7 +9,8 @@ export default defineConfig({
       NODE_ENV: 'test',
       JWT_ACCESS_SECRET: 'test-access-secret-at-least-32-characters-long',
       BCRYPT_ROUNDS: '4',
-      APP_URL: 'http://localhost:4200',
+      LEARNER_APP_URL: 'http://localhost:4200',
+      ADMIN_APP_URL: 'http://localhost:4300',
     },
     // One in-memory MongoDB per test file; run files one at a time to keep memory low.
     fileParallelism: false,

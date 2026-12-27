@@ -1,5 +1,5 @@
 /**
- * Loads the question bank from server/seed/questions/*.json into MongoDB.
+ * Loads the question bank from seed/questions/*.json into MongoDB.
  * Safe to run again: questions already in the database are not changed.
  * Usage: npm run seed:questions   (or in Docker: node dist/scripts/seed-questions.js)
  */

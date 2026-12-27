@@ -10,7 +10,7 @@ import {
   type QuestionContent,
 } from './question.schemas.js';
 
-/** server/seed/questions, both from src/ (tsx) and dist/ (node). */
+/** seed/questions in this service, both from src/ (tsx) and dist/ (node). */
 export const SEED_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../../seed/questions',

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 
-// Load server/.env for local development. Tests and containers pass real environment variables.
+// Load .env for local development. Tests and containers pass real environment variables.
 if (process.env.NODE_ENV !== 'test' && existsSync('.env')) {
   process.loadEnvFile('.env');
 }
@@ -17,10 +17,12 @@ const envSchema = z
       .default('info'),
     MONGO_URI: z.string().min(1).default('mongodb://localhost:27017/shl_english'),
 
-    /** Comma-separated list of browser origins allowed to call the API. */
-    CLIENT_ORIGIN: z.string().default('http://localhost:4200'),
-    /** Public URL of the Angular app, used in emails (password reset links). */
-    APP_URL: z.url().default('http://localhost:4200'),
+    /**
+     * Public URLs of the two web apps. Their origins may call the API (CORS), and password reset
+     * emails link to the app the request came from.
+     */
+    LEARNER_APP_URL: z.url().default('http://localhost:4200'),
+    ADMIN_APP_URL: z.url().default('http://localhost:4300'),
 
     JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
     ACCESS_TOKEN_TTL: durationSchema.default('15m'),
@@ -79,9 +81,6 @@ const envSchema = z
       .string()
       .optional()
       .transform((v) => (v ? v.replace(/\/+$/, '') : undefined)),
-
-    SERVE_CLIENT: z.stringbool().default(false),
-    CLIENT_DIST: z.string().default('../client/dist/client/browser'),
   })
   .superRefine((cfg, ctx) => {
     if (cfg.NODE_ENV === 'production' && /change-me/i.test(cfg.JWT_ACCESS_SECRET)) {
@@ -123,6 +122,6 @@ if (!parsed.success) {
 export const env = parsed.data;
 export type Env = typeof env;
 
-export const allowedOrigins = env.CLIENT_ORIGIN.split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
+export const appUrls = { learner: env.LEARNER_APP_URL, admin: env.ADMIN_APP_URL } as const;
+
+export const allowedOrigins = Object.values(appUrls).map((url) => new URL(url).origin);

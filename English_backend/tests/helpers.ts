@@ -35,14 +35,14 @@ export async function createAdmin(email = 'admin@example.com', password = 'admin
     role: 'admin',
   });
   const agent = newAgent();
-  const res = await agent.post('/api/auth/login').send({ email, password }).expect(200);
+  const res = await agent.post('/api/admin/auth/login').send({ email, password }).expect(200);
   return { agent, accessToken: res.body.accessToken as string };
 }
 
-/** The raw `rt=...` refresh cookie from a response. */
-export function refreshCookie(res: request.Response): string | undefined {
+/** The raw `rt=...` (or `rt_admin=...`) refresh cookie from a response. */
+export function refreshCookie(res: request.Response, name = 'rt'): string | undefined {
   const raw = res.headers['set-cookie'] as unknown as string[] | undefined;
-  return raw?.find((c) => c.startsWith('rt='))?.split(';')[0];
+  return raw?.find((c) => c.startsWith(`${name}=`))?.split(';')[0];
 }
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });

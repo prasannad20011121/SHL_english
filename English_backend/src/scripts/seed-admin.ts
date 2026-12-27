@@ -1,6 +1,6 @@
 /**
  * Creates an admin account, or promotes an existing user and sets their password.
- * Usage: set ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD (e.g. in server/.env) and run `npm run seed:admin`.
+ * Usage: set ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD (e.g. in .env) and run `npm run seed:admin`.
  */
 import { z } from 'zod';
 import { connectDB, disconnectDB } from '../config/db.js';
