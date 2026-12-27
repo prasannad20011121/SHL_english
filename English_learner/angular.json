@@ -7,7 +7,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "client": {
+    "english-learner": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -71,14 +71,15 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "client:build:production"
+              "buildTarget": "english-learner:build:production"
             },
             "development": {
-              "buildTarget": "client:build:development"
+              "buildTarget": "english-learner:build:development"
             }
           },
           "defaultConfiguration": "development",
           "options": {
+            "port": 4200,
             "proxyConfig": "proxy.conf.json"
           }
         },
