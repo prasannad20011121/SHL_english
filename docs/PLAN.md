@@ -277,6 +277,8 @@ How phases 3–6 differ from the original sketch, to keep them simple and free:
 
 - Answers are transcribed and scored straight away during the upload, with no job queue or
   sockets.
+- Practice runs like the test: 10 questions in a row, and all scores and answers on the results page
+  instead of feedback after each question.
 - Prompt audio uses the browser's built-in voices instead of Piper.
 - The test template is fixed in code, not editable by admins yet.
 - There is no PDF export or fullscreen/tab-switch monitoring yet.

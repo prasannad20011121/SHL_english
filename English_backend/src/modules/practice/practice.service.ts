@@ -8,7 +8,7 @@ import { getStt } from '../../services/speech/stt.client.js';
 import { deleteRecording, saveRecording } from '../../services/storage/recordings.js';
 import { AppError } from '../../utils/app-error.js';
 import { toVoicePrompt, type VoicePrompt } from '../voice/prompts.js';
-import { evaluate, type EvalResult } from '../voice/scoring/evaluate.js';
+import { evaluate, revealFor, type EvalResult } from '../voice/scoring/evaluate.js';
 import { bandFor, skillAverages, type Band } from '../voice/scoring/report.js';
 import { TASKS, VOICE_TASKS, type Skill, type VoiceTask } from '../voice/tasks.js';
 import { TEST_SECTIONS } from '../voice/test-template.js';
@@ -97,9 +97,7 @@ export interface SessionView {
   };
   sections?: { title: string; task: VoiceTask; count: number }[];
   prompts: VoicePrompt[];
-  /** Results for answered prompts (empty for an unfinished mock test). */
-  answers: AnswerView[];
-  /** Ids of prompts already answered (also in mock tests). */
+  /** Which prompts are already answered. Their results only come with the finished round. */
   answeredIds: string[];
 }
 
@@ -158,8 +156,6 @@ function buildView(session: PracticeSessionDoc, byId: Map<string, StoredQuestion
         ? [toVoicePrompt(q, item.task as VoiceTask, { test, section: item.section ?? undefined })]
         : [];
     }),
-    // No feedback during a mock test, only after it is finished.
-    answers: test && session.status !== 'finished' ? [] : answered.map(answerView),
     answeredIds: answered.map((i) => String(i.question)),
   };
 }
@@ -231,16 +227,25 @@ export interface UploadedAudio {
   originalname: string;
 }
 
+/** Never includes the score: results are shown together when the round is finished. */
 export interface AnswerResponse {
-  /** Full result in practice; only `received` during a mock test. */
-  result: AnswerView | null;
   received: true;
   progress: { answered: number; total: number };
 }
 
+function received(session: PracticeSessionDoc): AnswerResponse {
+  return {
+    received: true,
+    progress: {
+      answered: session.items.filter((i) => i.answeredAt).length,
+      total: session.items.length,
+    },
+  };
+}
+
 /**
  * Stores the recording, turns it into text (Whisper, else the browser's transcript), scores it
- * and saves the first answer for each question. Answering again returns the first result.
+ * and saves the first answer for each question. Answering again changes nothing.
  */
 export async function answerQuestion(
   userId: string,
@@ -252,17 +257,7 @@ export async function answerQuestion(
   const item = session.items.find((i) => String(i.question) === fields.questionId);
   if (!item) throw AppError.notFound('That question is not part of this session.');
 
-  const progress = () => ({
-    answered: session.items.filter((i) => i.answeredAt).length,
-    total: session.items.length,
-  });
-  const respond = (it: typeof item): AnswerResponse => ({
-    result: session.mode === 'test' ? null : answerView(it),
-    received: true,
-    progress: progress(),
-  });
-
-  if (item.answeredAt) return respond(item);
+  if (item.answeredAt) return received(session);
   if (session.status !== 'active') {
     throw new AppError(409, 'SESSION_FINISHED', 'This session has already finished.');
   }
@@ -369,16 +364,7 @@ export async function answerQuestion(
     await deleteRecording(audioId);
   }
 
-  const fresh = (await PracticeSession.findById(session._id))!;
-  const saved = fresh.items.find((i) => String(i.question) === fields.questionId)!;
-  return {
-    result: fresh.mode === 'test' ? null : answerView(saved),
-    received: true,
-    progress: {
-      answered: fresh.items.filter((i) => i.answeredAt).length,
-      total: fresh.items.length,
-    },
-  };
+  return received((await PracticeSession.findById(session._id))!);
 }
 
 export interface SummaryItem extends AnswerView {
@@ -401,7 +387,10 @@ export interface SessionSummary {
   finishedAt: string | null;
 }
 
-/** Ends a session (idempotent) and returns its report. Unanswered mock-test items count as 0. */
+/**
+ * Ends a session (idempotent) and returns its report. Unanswered questions count as 0 in a mock test
+ * and are left out of a practice score; both show what a good answer was.
+ */
 export async function finishSession(userId: string, sessionId: string): Promise<SessionSummary> {
   const session = await loadSession(userId, sessionId);
   const byId = await questionsFor(session);
@@ -428,6 +417,7 @@ export async function finishSession(userId: string, sessionId: string): Promise<
       section: item.section ?? undefined,
     });
     const view = answerView(item);
+    if (!item.answeredAt) view.reveal = revealFor(view.task, q);
     return [{ ...view, prompt, answered: !!item.answeredAt }];
   });
 

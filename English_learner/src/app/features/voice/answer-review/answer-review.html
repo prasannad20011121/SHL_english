@@ -1,19 +1,21 @@
 @let res = result();
 @let rv = r();
 
-<div class="block">
-  <h3 class="label">What we heard</h3>
-  @if (hasDiff()) {
-    <app-transcript-diff [alignment]="res.alignment!" [showLegend]="!compact()" />
-    @if (res.transcript) {
-      <p class="heard muted">“{{ res.transcript }}”</p>
+@if (answered()) {
+  <div class="block">
+    <h3 class="label">What we heard</h3>
+    @if (hasDiff()) {
+      <app-transcript-diff [alignment]="res.alignment!" />
+      @if (res.transcript) {
+        <p class="heard muted">“{{ res.transcript }}”</p>
+      }
+    } @else if (res.transcript) {
+      <p class="heard">“{{ res.transcript }}”</p>
+    } @else {
+      <p class="heard muted">Nothing was heard.</p>
     }
-  } @else if (res.transcript) {
-    <p class="heard">“{{ res.transcript }}”</p>
-  } @else {
-    <p class="heard muted">Nothing was heard.</p>
-  }
-</div>
+  </div>
+}
 
 @switch (res.task) {
   @case ('read_aloud') {

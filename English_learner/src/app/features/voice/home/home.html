@@ -1,6 +1,9 @@
 <header class="page-head">
   <h1 class="title">Speaking & listening practice</h1>
-  <p>Questions are spoken aloud and you answer by speaking, just like the SHL voice test.</p>
+  <p>
+    Each round is 10 questions, one after another, just like the SHL voice test. Your score and the
+    answers come at the end.
+  </p>
 </header>
 
 @if (loadError(); as message) {
@@ -20,17 +23,6 @@
   }
 
   <section class="card options" aria-label="Round options">
-    <div>
-      <span class="group-label" id="count-label">Questions</span>
-      <div class="segmented" role="radiogroup" aria-labelledby="count-label">
-        @for (n of counts; track n) {
-          <label>
-            <input type="radio" name="count" [checked]="count() === n" (change)="count.set(n)" />
-            <span>{{ n }}</span>
-          </label>
-        }
-      </div>
-    </div>
     <div>
       <span class="group-label" id="difficulty-label">Difficulty</span>
       <div class="segmented" role="radiogroup" aria-labelledby="difficulty-label">

@@ -7,7 +7,7 @@
 
 .bar {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 4px 12px;
 
@@ -51,14 +51,6 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-
-  &--end {
-    justify-content: flex-start;
-  }
-}
-
-.spacer {
-  flex: 1;
 }
 
 // ---- Intro -------------------------------------------------------------------------------------
@@ -299,79 +291,6 @@
     height: 36px;
     border-width: 3.5px;
     color: var(--primary);
-  }
-}
-
-// ---- Feedback ----------------------------------------------------------------------------------
-
-.feedback {
-  display: grid;
-  gap: 20px;
-  scroll-margin: 90px 0 120px;
-
-  &__head {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }
-}
-
-.score {
-  display: grid;
-  place-content: center;
-  flex: none;
-  width: 84px;
-  height: 84px;
-  border-radius: 26px;
-  line-height: 1;
-  text-align: center;
-
-  strong {
-    font-size: 32px;
-    font-weight: 750;
-  }
-
-  small {
-    font-size: 13px;
-    font-weight: 600;
-  }
-
-  @each $tone in 'mint', 'butter', 'peach' {
-    &--#{$tone} {
-      background: var(--#{$tone});
-      color: var(--#{$tone}-ink);
-    }
-  }
-}
-
-.listen {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.link-btn {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink-2);
-  font: 500 14px var(--font);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.report {
-  display: grid;
-  gap: 12px;
-  justify-items: start;
-  padding: 16px;
-  border-radius: 16px;
-  border: 1px solid var(--line-strong);
-
-  fieldset {
-    margin: 0;
-    padding: 0;
-    border: 0;
   }
 }
 

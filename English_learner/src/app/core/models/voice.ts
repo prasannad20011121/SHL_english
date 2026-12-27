@@ -83,8 +83,8 @@ export interface AnswerResult {
   sttSource: 'whisper' | 'browser' | 'none' | null;
 }
 
+/** Has no score: results are shown together when the round is finished. */
 export interface AnswerResponse {
-  result: AnswerResult | null;
   received: true;
   progress: { answered: number; total: number };
 }
@@ -100,14 +100,12 @@ export interface SessionView {
   };
   sections?: { title: string; task: VoiceTask; count: number }[];
   prompts: VoicePrompt[];
-  answers: AnswerResult[];
   answeredIds: string[];
 }
 
 export interface StartSessionRequest {
   mode?: 'practice' | 'review' | 'test';
   task?: VoiceTask;
-  count?: 5 | 10;
   difficulty?: 1 | 2 | 3;
 }
 

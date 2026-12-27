@@ -56,7 +56,8 @@ function fillBlank(prompt: string, option: string) {
   return prompt.replace('___', option).replace(/\s+/g, ' ');
 }
 
-function revealFor(task: VoiceTask, q: QuestionFields): Record<string, unknown> {
+/** What a good answer looks like. Only send it to a learner after the round is finished. */
+export function revealFor(task: VoiceTask, q: QuestionFields): Record<string, unknown> {
   switch (task) {
     case 'read_aloud':
     case 'repeat':

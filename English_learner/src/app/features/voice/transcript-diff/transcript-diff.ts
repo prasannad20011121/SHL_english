@@ -34,15 +34,13 @@ import type { AlignOp } from '../../../core/models/voice';
         }
       }
     </p>
-    @if (showLegend()) {
-      <ul class="legend" aria-label="Colour key">
-        <li><span class="w w--ok">right</span></li>
-        <li><span class="w w--close">nearly</span></li>
-        <li><span class="w w--sub">different word</span></li>
-        <li><span class="w w--missing">missed</span></li>
-        <li><span class="w w--extra">extra</span></li>
-      </ul>
-    }
+    <ul class="legend" aria-label="Colour key">
+      <li><span class="w w--ok">right</span></li>
+      <li><span class="w w--close">nearly</span></li>
+      <li><span class="w w--sub">different word</span></li>
+      <li><span class="w w--missing">missed</span></li>
+      <li><span class="w w--extra">extra</span></li>
+    </ul>
   `,
   styles: `
     .words {
@@ -108,7 +106,6 @@ import type { AlignOp } from '../../../core/models/voice';
 })
 export class TranscriptDiff {
   readonly alignment = input.required<AlignOp[]>();
-  readonly showLegend = input(true);
 
   protected readonly ops = computed(() => this.alignment());
 }

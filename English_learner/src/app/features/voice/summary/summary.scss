@@ -263,3 +263,34 @@
     color: var(--ink-2);
   }
 }
+
+.listen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 500 14px var(--font);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.report {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line-strong);
+
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}

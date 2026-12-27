@@ -12,8 +12,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import { apiErrorMessage } from '../../../core/api/api-error';
 import { PracticeService, type VoiceConfig } from '../../../core/api/practice.service';
-import type { ReportReason } from '../../../core/models/practice';
-import type { AnswerResult, SessionView, VoicePrompt } from '../../../core/models/voice';
+import type { SessionView, VoicePrompt } from '../../../core/models/voice';
 import { micChecked } from '../../../core/voice/mic-check.store';
 import {
   MIC_MESSAGES,
@@ -30,31 +29,22 @@ import { TtsService } from '../../../core/voice/tts.service';
 import { UiIcon } from '../../../ui/icon/icon';
 import { UiLevelMeter } from '../../../ui/level-meter/level-meter';
 import { ToastService } from '../../../ui/toast/toast.service';
-import { AnswerReview, modelAnswer, scoreTone, scoreWord } from '../answer-review/answer-review';
 import { PART_LETTERS, TASK_INFO } from '../voice-tasks';
 
 /**
- * intro → playing (question audio) → prep (countdown) → recording → checking → feedback → next.
- * A mock test skips feedback and uploads in the background so the next question is not held up.
+ * intro → playing (question audio) → prep (countdown) → recording → saved → next question.
+ * Answers upload in the background so the next question is not held up, and nothing is scored on
+ * screen until the round is over: the results page shows every answer together.
  */
 export type Phase =
-  | 'loading'
-  | 'intro'
-  | 'playing'
-  | 'prep'
-  | 'recording'
-  | 'silent'
-  | 'checking'
-  | 'feedback'
-  | 'saving'
-  | 'error';
+  'loading' | 'intro' | 'playing' | 'prep' | 'recording' | 'silent' | 'saved' | 'saving' | 'error';
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const isAbort = (err: unknown) => (err as { name?: string } | null)?.name === 'AbortError';
 
 @Component({
   selector: 'app-voice-player',
-  imports: [RouterLink, UiIcon, UiLevelMeter, AnswerReview],
+  imports: [RouterLink, UiIcon, UiLevelMeter],
   templateUrl: './player.html',
   styleUrl: './player.scss',
 })
@@ -71,15 +61,12 @@ export class VoicePlayerPage {
 
   protected readonly taskInfo = TASK_INFO;
   protected readonly letters = PART_LETTERS;
-  protected readonly scoreTone = scoreTone;
-  protected readonly scoreWord = scoreWord;
 
   protected readonly view = signal<SessionView | null>(null);
   protected readonly config = signal<VoiceConfig | null>(null);
   protected readonly phase = signal<Phase>('loading');
   protected readonly error = signal<string | null>(null);
   protected readonly index = signal(0);
-  protected readonly results = signal<Record<string, AnswerResult>>({});
   protected readonly done = signal<ReadonlySet<string>>(new Set());
   protected readonly countdown = signal(0);
   protected readonly replaysLeft = signal(0);
@@ -91,28 +78,15 @@ export class VoicePlayerPage {
   protected readonly holdReason = signal<'silence' | 'failed'>('silence');
   protected readonly micWasChecked = micChecked();
 
-  protected readonly reportReasons: [ReportReason, string][] = [
-    ['unclear', 'Audio unclear'],
-    ['wrong_answer', 'Wrong answer'],
-    ['typo', 'Typo'],
-    ['other', 'Something else'],
-  ];
-  protected readonly reportOpen = signal(false);
-  protected readonly reportReason = signal<ReportReason>('unclear');
-  protected readonly reported = signal<ReadonlySet<string>>(new Set());
-
   /** Bumped to abandon whatever the current question is doing (leaving, replaying). */
   private run = 0;
   private handle: RecordingHandle | null = null;
   private listener: ListenHandle | null = null;
   private skipPrep: (() => void) | null = null;
-  /** A recording held back because it was silent or failed to upload. */
+  /** A recording held back because it was silent. */
   private held: { recording: Recording; transcript?: string } | null = null;
   private startedAt = 0;
   private uploads: Promise<void>[] = [];
-  private recordings = new Map<string, Blob>();
-  private playback: HTMLAudioElement | null = null;
-  private playbackUrl: string | null = null;
 
   protected readonly isTest = computed(() => this.view()?.session.mode === 'test');
   protected readonly total = computed(() => this.view()?.prompts.length ?? 0);
@@ -122,10 +96,6 @@ export class VoicePlayerPage {
   protected readonly info = computed(() => {
     const p = this.prompt();
     return p ? TASK_INFO[p.task] : null;
-  });
-  protected readonly result = computed(() => {
-    const p = this.prompt();
-    return p ? (this.results()[p.id] ?? null) : null;
   });
   protected readonly section = computed(() => {
     const p = this.prompt();
@@ -162,10 +132,13 @@ export class VoicePlayerPage {
     }
     return null;
   });
-  protected readonly modelText = computed(() => {
-    const r = this.result();
-    return r ? modelAnswer(r.reveal) : null;
-  });
+  /** A practice round can be ended early; its score only counts the answered questions. */
+  protected readonly canFinishEarly = computed(
+    () =>
+      !this.isTest() &&
+      this.done().size > 0 &&
+      !['loading', 'saving', 'error'].includes(this.phase()),
+  );
 
   constructor() {
     effect(() => {
@@ -185,11 +158,8 @@ export class VoicePlayerPage {
           return;
         }
         const answered = new Set(view.answeredIds);
-        const results: Record<string, AnswerResult> = {};
-        for (const a of view.answers) results[a.questionId] = a;
         const firstOpen = view.prompts.findIndex((p) => !answered.has(p.id));
         this.config.set(config);
-        this.results.set(results);
         this.done.set(answered);
         this.view.set(view);
         if (firstOpen < 0) {
@@ -235,7 +205,6 @@ export class VoicePlayerPage {
     const p = this.prompt();
     if (!p) return;
     const run = ++this.run;
-    this.reportOpen.set(false);
     this.startedAt = performance.now();
     this.replaysLeft.set(p.replayable ? 1 : 0);
 
@@ -342,10 +311,8 @@ export class VoicePlayerPage {
     const p = this.prompt();
     if (!p || this.replaysLeft() < 1 || this.isTest()) return;
     this.replaysLeft.update((n) => n - 1);
-    const run = ++this.run;
-    this.handle?.cancel();
-    this.listener?.cancel();
-    this.listener = null;
+    this.abandon();
+    const run = this.run;
     await this.playPrompt(p, run);
     if (run !== this.run) return;
     await this.record(p, run);
@@ -376,8 +343,6 @@ export class VoicePlayerPage {
     transcript: string | undefined,
     run: number,
   ): Promise<void> {
-    const v = this.view()!;
-    this.recordings.set(p.id, recording.blob);
     const answer = {
       audio: recording.blob,
       durationMs: recording.durationMs,
@@ -386,38 +351,12 @@ export class VoicePlayerPage {
       clientMetrics: recording.metrics,
     };
 
-    if (this.isTest()) {
-      this.markDone(p.id);
-      this.uploads.push(this.uploadInBackground(v.session.id, p.id, answer));
-      this.announce('Answer saved.');
-      this.phase.set('checking');
-      await wait(900);
-      if (run === this.run) this.next();
-      return;
-    }
-
-    this.phase.set('checking');
-    this.announce('Checking your answer.');
-    try {
-      const res = await firstValueFrom(this.practice.answer(v.session.id, p.id, answer));
-      if (run !== this.run) return;
-      this.markDone(p.id);
-      if (res.result) {
-        const result = res.result;
-        this.results.update((r) => ({ ...r, [p.id]: result }));
-        this.announce(`Score ${result.score} out of 100. ${scoreWord(result.score)}.`);
-      }
-      this.phase.set('feedback');
-      setTimeout(() =>
-        document
-          .querySelector('.feedback')
-          ?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }),
-      );
-    } catch (err) {
-      if (run !== this.run) return;
-      this.toast.show(apiErrorMessage(err), 'error');
-      this.hold({ recording, transcript }, 'failed');
-    }
+    this.markDone(p.id);
+    this.uploads.push(this.uploadInBackground(this.view()!.session.id, p.id, answer));
+    this.announce('Answer saved.');
+    this.phase.set('saved');
+    await wait(900);
+    if (run === this.run) this.next();
   }
 
   private async uploadInBackground(
@@ -441,8 +380,7 @@ export class VoicePlayerPage {
   }
 
   /** Next question (or results after the last one). */
-  protected next(): void {
-    this.stopPlayback();
+  private next(): void {
     this.tts.cancel();
     if (this.isLast()) {
       void this.finish();
@@ -461,16 +399,22 @@ export class VoicePlayerPage {
 
   /** Practice only: move on without answering. */
   protected skip(): void {
-    this.run++;
-    this.handle?.cancel();
-    this.listener?.cancel();
-    this.listener = null;
-    this.tts.cancel();
+    this.abandon();
     this.next();
   }
 
-  protected async finish(): Promise<void> {
+  /** Stops whatever the current question is doing. */
+  private abandon(): void {
     this.run++;
+    this.handle?.cancel();
+    this.handle = null;
+    this.listener?.cancel();
+    this.listener = null;
+    this.tts.cancel();
+  }
+
+  protected async finish(): Promise<void> {
+    this.abandon();
     this.phase.set('saving');
     this.announce('Saving your answers.');
     await Promise.all(this.uploads);
@@ -493,66 +437,13 @@ export class VoicePlayerPage {
     });
   }
 
-  protected hearMyself(): void {
-    const p = this.prompt();
-    const blob = p ? this.recordings.get(p.id) : undefined;
-    if (!blob) return;
-    this.tts.cancel();
-    this.stopPlayback();
-    this.playbackUrl = URL.createObjectURL(blob);
-    this.playback = new Audio(this.playbackUrl);
-    void this.playback
-      .play()
-      .catch(() => this.toast.show('Could not play the recording.', 'error'));
-  }
-
-  protected hearModel(): void {
-    const text = this.modelText();
-    if (!text) return;
-    this.stopPlayback();
-    void this.tts.say(text);
-  }
-
-  protected hearQuestion(): void {
-    const p = this.prompt();
-    if (!p?.speak.length) return;
-    this.stopPlayback();
-    void this.tts.play(p.speak);
-  }
-
-  protected report(): void {
-    const p = this.prompt();
-    if (!p) return;
-    this.practice.report(p.id, this.reportReason()).subscribe({
-      next: (res) => {
-        this.reported.update((set) => new Set([...set, p.id]));
-        this.reportOpen.set(false);
-        this.toast.show(res.message, 'success');
-      },
-      error: (err: unknown) => this.toast.show(apiErrorMessage(err), 'error'),
-    });
-  }
-
-  private stopPlayback(): void {
-    this.playback?.pause();
-    this.playback = null;
-    if (this.playbackUrl) URL.revokeObjectURL(this.playbackUrl);
-    this.playbackUrl = null;
-  }
-
   private announce(text: string): void {
     this.announcement.set(text);
   }
 
   private teardown(): void {
-    this.run++;
+    this.abandon();
     this.skipPrep?.();
-    this.handle?.cancel();
-    this.handle = null;
-    this.listener?.cancel();
-    this.listener = null;
-    this.tts.cancel();
-    this.stopPlayback();
     this.recorder.close();
   }
 }

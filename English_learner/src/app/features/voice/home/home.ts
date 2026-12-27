@@ -25,7 +25,6 @@ export class VoiceHomePage {
 
   protected readonly taskInfo = TASK_INFO;
   protected readonly micChecked = micChecked();
-  protected readonly counts = [5, 10] as const;
   protected readonly difficulties = [
     [0, 'Any'],
     [1, 'Easy'],
@@ -33,7 +32,6 @@ export class VoiceHomePage {
     [3, 'Hard'],
   ] as const;
 
-  protected readonly count = signal<5 | 10>(5);
   protected readonly difficulty = signal<0 | 1 | 2 | 3>(0);
   protected readonly starting = signal<VoiceTask | 'review' | null>(null);
   protected readonly loadError = signal<string | null>(null);
@@ -71,11 +69,7 @@ export class VoiceHomePage {
 
   protected start(task: VoiceTask): void {
     const difficulty = this.difficulty();
-    this.begin(task, {
-      task,
-      count: this.count(),
-      ...(difficulty ? { difficulty } : {}),
-    });
+    this.begin(task, { task, ...(difficulty ? { difficulty } : {}) });
   }
 
   protected review(): void {

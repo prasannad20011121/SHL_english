@@ -5,7 +5,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideIcons } from '@ng-icons/core';
 import { APP_ICONS } from '../../../core/icons';
-import type { AnswerResult, SessionView, VoicePrompt } from '../../../core/models/voice';
+import type { SessionView, VoicePrompt } from '../../../core/models/voice';
 import { MicError, RecorderService, type Recording } from '../../../core/voice/recorder.service';
 import { SpeechRecognizerService } from '../../../core/voice/speech-recognizer.service';
 import { TtsService } from '../../../core/voice/tts.service';
@@ -42,23 +42,7 @@ const view = (mode: 'practice' | 'test', prompts: VoicePrompt[]): SessionView =>
       }
     : {}),
   prompts,
-  answers: [],
   answeredIds: [],
-});
-
-const result = (questionId: string, score: number): AnswerResult => ({
-  questionId,
-  task: 'repeat',
-  score,
-  correct: score >= 60,
-  skills: { listening: score },
-  transcript: 'she walks to school',
-  alignment: [{ type: 'ok', ref: 'she', heard: 'she' }],
-  metrics: { wpm: 120, longPauses: 0, fillers: 0 },
-  feedback: [],
-  reveal: { reference: 'She walks to school.' },
-  audioId: 'a1',
-  sttSource: 'browser',
 });
 
 const recording = (heardVoice = true): Recording => ({
@@ -164,9 +148,15 @@ describe('VoicePlayerPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('plays the question, records after the beep and shows feedback', async () => {
+  const saved = (answered: number, total: number) => ({
+    received: true,
+    progress: { answered, total },
+  });
+
+  it('runs a practice round like the test: one question after another, results at the end', async () => {
     await open(view('practice', [prompt('q1'), prompt('q2')]));
     expect(text()).toContain('Listen & repeat');
+    expect(text()).toContain('Your score and the answers come at the end');
 
     button('Start')!.click();
     await tick();
@@ -179,23 +169,37 @@ describe('VoicePlayerPage', () => {
 
     button('Done')!.click();
     await tick();
+    expect(text()).toContain('Answer saved. Next question coming up');
     const req = http.expectOne('/api/practice/sessions/s1/answers');
     const body = req.request.body as FormData;
     expect(body.get('questionId')).toBe('q1');
     expect(body.get('clientTranscript')).toBe('she walks to school');
     expect(JSON.parse(body.get('clientMetrics') as string)).toMatchObject({ speechMs: 1800 });
     expect(body.get('audio')).toBeInstanceOf(Blob);
-    req.flush({ result: result('q1', 85), received: true, progress: { answered: 1, total: 2 } });
-    await tick();
 
-    expect(el.querySelector('.feedback .score')!.textContent).toContain('85');
-    expect(text()).toContain('Great');
-    expect(text()).toContain('She walks to school.');
-    expect(text()).toContain('needs Whisper');
-
-    button('Next question')!.click();
+    // The next question starts by itself, even while the first answer is still uploading.
+    await tick(900);
     await startQuestion();
     expect(tts.play).toHaveBeenLastCalledWith([{ text: 'Sentence q2.' }]);
+    expect(text()).toContain('Question 2 of 2');
+    expect(text()).not.toMatch(/out of 100|What we heard/);
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    button('Done')!.click();
+    await tick();
+    expect(text()).toContain('That was the last question');
+    const second = http.expectOne('/api/practice/sessions/s1/answers');
+    await tick(900);
+
+    // The report waits until both answers have arrived.
+    expect(text()).toContain('Saving your answers');
+    http.expectNone('/api/practice/sessions/s1/finish');
+    req.flush(saved(1, 2));
+    second.flush(saved(2, 2));
+    await tick();
+    http.expectOne('/api/practice/sessions/s1/finish').flush({});
+    await tick();
+    expect(navigate).toHaveBeenCalledWith(['/practice/session', 's1', 'summary']);
   });
 
   it('lets a practice answer be replayed once, and offers a retry when nothing was heard', async () => {
@@ -220,20 +224,39 @@ describe('VoicePlayerPage', () => {
     heard = 'she walks';
     button('Record again')!.click();
     await tick();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     button('Done')!.click();
     await tick();
-    http
-      .expectOne('/api/practice/sessions/s1/answers')
-      .flush({ result: result('q1', 40), received: true, progress: { answered: 1, total: 1 } });
-    await tick();
-
-    const router = TestBed.inject(Router);
-    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    button('See results')!.click();
-    await tick();
+    http.expectOne('/api/practice/sessions/s1/answers').flush(saved(1, 1));
+    await tick(900);
     http.expectOne('/api/practice/sessions/s1/finish').flush({});
     await tick();
     expect(navigate).toHaveBeenCalledWith(['/practice/session', 's1', 'summary']);
+  });
+
+  it('can end a practice round early, once something is answered', async () => {
+    await open(view('practice', [prompt('q1'), prompt('q2'), prompt('q3')]));
+    expect(button('Finish now')).toBeUndefined();
+    button('Start')!.click();
+    await startQuestion();
+    expect(button('Finish now')).toBeUndefined();
+
+    button('Done')!.click();
+    await tick();
+    http.expectOne('/api/practice/sessions/s1/answers').flush(saved(1, 3));
+    await tick(900);
+    await startQuestion();
+    expect(text()).toContain('Question 2 of 3');
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    button('Finish now')!.click();
+    await tick();
+    // The question in progress is dropped, not sent.
+    http.expectNone('/api/practice/sessions/s1/answers');
+    http.expectOne('/api/practice/sessions/s1/finish').flush({});
+    await tick(5000);
+    expect(navigate).toHaveBeenCalledWith(['/practice/session', 's1', 'summary']);
+    expect(recorder.record).toHaveBeenCalledTimes(2);
   });
 
   it('runs a mock test without feedback, one part at a time', async () => {
@@ -251,15 +274,15 @@ describe('VoicePlayerPage', () => {
     await startQuestion();
     expect(button('Hear again')).toBeUndefined();
     expect(button('Skip')).toBeUndefined();
+    expect(button('Finish now')).toBeUndefined();
 
     button('Done')!.click();
     await tick();
     const first = http.expectOne('/api/practice/sessions/s1/answers');
     expect((first.request.body as FormData).get('clientTranscript')).toBeNull();
-    first.flush({ result: null, received: true, progress: { answered: 1, total: 2 } });
+    first.flush(saved(1, 2));
     await tick(1000);
 
-    expect(el.querySelector('.feedback')).toBeNull();
     expect(text()).toContain('Part B of 2');
     expect(text()).toContain('Short answers');
 
@@ -269,9 +292,7 @@ describe('VoicePlayerPage', () => {
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     button('Done')!.click();
     await tick();
-    http
-      .expectOne('/api/practice/sessions/s1/answers')
-      .flush({ result: null, received: true, progress: { answered: 2, total: 2 } });
+    http.expectOne('/api/practice/sessions/s1/answers').flush(saved(2, 2));
     await tick(1000);
     expect(text()).toContain('Saving your answers');
     http.expectOne('/api/practice/sessions/s1/finish').flush({});

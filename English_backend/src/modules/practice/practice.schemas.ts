@@ -6,7 +6,7 @@ export const startSessionSchema = z
   .object({
     mode: z.enum(['practice', 'review', 'test']).default('practice'),
     task: z.enum(VOICE_TASKS).optional(),
-    count: z.union([z.literal(5), z.literal(10)]).default(5),
+    count: z.union([z.literal(5), z.literal(10)]).default(10),
     difficulty: z.number().int().min(1).max(3).optional(),
   })
   .refine((v) => v.mode !== 'practice' || v.task, {

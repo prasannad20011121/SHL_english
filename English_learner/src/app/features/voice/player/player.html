@@ -29,6 +29,9 @@
       </p>
     }
   </div>
+  @if (canFinishEarly()) {
+    <button type="button" class="btn btn--ghost btn--sm" (click)="finish()">Finish now</button>
+  }
   @if (v) {
     <div
       class="bar__progress"
@@ -85,6 +88,10 @@
           } @else {
             <li>
               <ui-icon name="lucideRepeat" size="18px" /> You can hear most questions once more.
+            </li>
+            <li>
+              <ui-icon name="lucideListChecks" size="18px" /> Your score and the answers come at the
+              end.
             </li>
           }
           <li><ui-icon name="lucideMic" size="18px" /> Recording starts after the beep.</li>
@@ -145,84 +152,8 @@
     </div>
   }
 
-  @case ('feedback') {
-    @if (result(); as r) {
-      <section class="card feedback rise" aria-labelledby="feedback-title">
-        <div class="feedback__head">
-          <span class="score score--{{ scoreTone(r.score) }}">
-            <strong>{{ r.score }}</strong
-            ><small>/100</small>
-          </span>
-          <div>
-            <p class="eyebrow muted">{{ i?.title }}</p>
-            <h2 id="feedback-title" class="title">{{ scoreWord(r.score) }}</h2>
-          </div>
-        </div>
-
-        <app-answer-review [result]="r" [whisper]="config()?.stt === 'whisper'" />
-
-        <div class="listen" role="group" aria-label="Listen again">
-          <button type="button" class="btn btn--ghost btn--sm" (click)="hearMyself()">
-            <ui-icon name="lucideAudioLines" size="16px" /> Hear yourself
-          </button>
-          @if (modelText()) {
-            <button type="button" class="btn btn--ghost btn--sm" (click)="hearModel()">
-              <ui-icon name="lucideVolume2" size="16px" /> Hear a model answer
-            </button>
-          }
-          @if (p?.speak?.length) {
-            <button type="button" class="btn btn--ghost btn--sm" (click)="hearQuestion()">
-              <ui-icon name="lucideRepeat" size="16px" /> Hear the question
-            </button>
-          }
-        </div>
-
-        <div class="actions actions--end">
-          @if (p && !reported().has(p.id)) {
-            <button
-              type="button"
-              class="link-btn"
-              [attr.aria-expanded]="reportOpen()"
-              (click)="reportOpen.set(!reportOpen())"
-            >
-              Report a problem
-            </button>
-          }
-          <span class="spacer"></span>
-          <button type="button" class="btn btn--primary" (click)="next()">
-            {{ isLast() ? 'See results' : 'Next question' }}
-            <ui-icon name="lucideArrowRight" size="18px" />
-          </button>
-        </div>
-
-        @if (reportOpen()) {
-          <form class="report" (submit)="$event.preventDefault(); report()">
-            <fieldset>
-              <legend class="group-label">What is wrong with this question?</legend>
-              <div class="segmented">
-                @for (opt of reportReasons; track opt[0]) {
-                  <label>
-                    <input
-                      type="radio"
-                      name="reason"
-                      [value]="opt[0]"
-                      [checked]="reportReason() === opt[0]"
-                      (change)="reportReason.set(opt[0])"
-                    />
-                    <span>{{ opt[1] }}</span>
-                  </label>
-                }
-              </div>
-            </fieldset>
-            <button type="submit" class="btn btn--ghost btn--sm">Send report</button>
-          </form>
-        }
-      </section>
-    }
-  }
-
   @default {
-    <!-- playing, prep, recording, silent, checking -->
+    <!-- playing, prep, recording, silent, saved -->
     @if (p && i) {
       <section class="card stage stage--{{ phase() }} rise" aria-labelledby="stage-title">
         <div class="stage__head">
@@ -240,9 +171,8 @@
               @case ('recording') {
                 <span class="dot" aria-hidden="true"></span> Recording
               }
-              @case ('checking') {
-                <ui-icon name="lucideAudioWaveform" size="15px" />
-                {{ isTest() ? 'Saved' : 'Checking' }}
+              @case ('saved') {
+                <ui-icon name="lucideCheck" size="15px" /> Saved
               }
               @default {
                 <ui-icon name="lucideMicOff" size="15px" /> Paused
@@ -285,14 +215,18 @@
             @case ('recording') {
               {{ i.cue }}
             }
-            @case ('checking') {
-              {{ isTest() ? 'Answer saved. Next question coming up…' : 'Checking your answer…' }}
+            @case ('saved') {
+              {{
+                isLast()
+                  ? 'Answer saved. That was the last question.'
+                  : 'Answer saved. Next question coming up…'
+              }}
             }
             @default {
               @if (holdReason() === 'silence') {
                 We didn't hear anything. Check your microphone and speak a little louder.
               } @else {
-                Your answer could not be checked.
+                The recording did not work. Please try again.
               }
             }
           }
@@ -334,7 +268,7 @@
               }
             </div>
           }
-          @case ('checking') {
+          @case ('saved') {
             <span class="spinner spinner--lg" aria-hidden="true"></span>
           }
           @case ('silent') {
@@ -344,7 +278,7 @@
               </button>
               @if (canSendHeld()) {
                 <button type="button" class="btn btn--ghost" (click)="sendHeld()">
-                  {{ holdReason() === 'failed' ? 'Send again' : 'Send anyway' }}
+                  Send anyway
                 </button>
               }
               <button type="button" class="btn btn--ghost" (click)="skip()">Skip</button>

@@ -11,10 +11,12 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { apiErrorMessage } from '../../../core/api/api-error';
 import { PracticeService, type VoiceConfig } from '../../../core/api/practice.service';
+import type { ReportReason } from '../../../core/models/practice';
 import type { SessionSummary, Skill } from '../../../core/models/voice';
+import { TtsService } from '../../../core/voice/tts.service';
 import { UiIcon } from '../../../ui/icon/icon';
 import { ToastService } from '../../../ui/toast/toast.service';
-import { AnswerReview, scoreTone, scoreWord } from '../answer-review/answer-review';
+import { AnswerReview, modelAnswer, scoreTone, scoreWord } from '../answer-review/answer-review';
 import { PART_LETTERS, SKILL_LABELS, SKILL_ORDER, TASK_INFO } from '../voice-tasks';
 
 type Item = SessionSummary['items'][number];
@@ -45,6 +47,7 @@ export class VoiceSummaryPage {
   private readonly practice = inject(PracticeService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly tts = inject(TtsService);
 
   readonly id = input.required<string>();
 
@@ -54,6 +57,13 @@ export class VoiceSummaryPage {
   protected readonly scoreTone = scoreTone;
   protected readonly scoreWord = scoreWord;
   protected readonly itemLabel = itemLabel;
+  protected readonly modelAnswer = modelAnswer;
+  protected readonly reportReasons: [ReportReason, string][] = [
+    ['unclear', 'Audio unclear'],
+    ['wrong_answer', 'Wrong answer'],
+    ['typo', 'Typo'],
+    ['other', 'Something else'],
+  ];
   protected readonly ringRadius = RING_RADIUS;
   protected readonly ringCircumference = 2 * Math.PI * RING_RADIUS;
 
@@ -62,6 +72,10 @@ export class VoiceSummaryPage {
   protected readonly error = signal<string | null>(null);
   protected readonly starting = signal(false);
   protected readonly playing = signal<string | null>(null);
+  /** The question whose report form is open. */
+  protected readonly reporting = signal<string | null>(null);
+  protected readonly reportReason = signal<ReportReason>('unclear');
+  protected readonly reported = signal<ReadonlySet<string>>(new Set());
 
   private audio: HTMLAudioElement | null = null;
   private audioUrl: string | null = null;
@@ -131,6 +145,35 @@ export class VoiceSummaryPage {
     });
   }
 
+  /** Reads a good answer aloud. */
+  protected hearModel(item: Item): void {
+    const text = modelAnswer(item.reveal);
+    if (!text) return;
+    this.stop();
+    void this.tts.say(text);
+  }
+
+  protected hearQuestion(item: Item): void {
+    this.stop();
+    void this.tts.play(item.prompt.speak);
+  }
+
+  protected toggleReport(item: Item): void {
+    this.reportReason.set('unclear');
+    this.reporting.update((id) => (id === item.questionId ? null : item.questionId));
+  }
+
+  protected report(item: Item): void {
+    this.practice.report(item.questionId, this.reportReason()).subscribe({
+      next: (res) => {
+        this.reported.update((set) => new Set([...set, item.questionId]));
+        this.reporting.set(null);
+        this.toast.show(res.message, 'success');
+      },
+      error: (err: unknown) => this.toast.show(apiErrorMessage(err), 'error'),
+    });
+  }
+
   protected again(): void {
     const s = this.summary();
     if (!s) return;
@@ -138,11 +181,7 @@ export class VoiceSummaryPage {
       void this.router.navigate(['/voice-test']);
       return;
     }
-    this.start(
-      s.mode === 'review' || !s.task
-        ? { mode: 'review' }
-        : { task: s.task, count: s.total >= 10 ? 10 : 5 },
-    );
+    this.start(s.mode === 'review' || !s.task ? { mode: 'review' } : { task: s.task });
   }
 
   protected review(): void {
@@ -161,6 +200,7 @@ export class VoiceSummaryPage {
   }
 
   private stop(): void {
+    this.tts.cancel();
     this.audio?.pause();
     this.audio = null;
     if (this.audioUrl) URL.revokeObjectURL(this.audioUrl);

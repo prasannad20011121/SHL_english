@@ -43,7 +43,8 @@ export class AnswerReview {
   readonly result = input.required<AnswerResult>();
   /** Whether Whisper is available (clarity needs it). */
   readonly whisper = input(false);
-  readonly compact = input(false);
+  /** False for a skipped question: only shows what a good answer was. */
+  readonly answered = input(true);
 
   protected readonly r = computed(() => this.result().reveal);
   protected readonly hasDiff = computed(() => !!this.result().alignment?.length);

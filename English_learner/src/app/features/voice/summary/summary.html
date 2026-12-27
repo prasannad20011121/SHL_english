@@ -32,7 +32,10 @@
       </p>
       <ul class="facts">
         <li><ui-icon name="lucideMic" size="18px" /> {{ s.answered }} of {{ s.total }} answered</li>
-        <li><ui-icon name="lucideCircleCheck" size="18px" /> {{ s.correct }} good answers</li>
+        <li>
+          <ui-icon name="lucideCircleCheck" size="18px" /> {{ s.correct }} good
+          {{ s.correct === 1 ? 'answer' : 'answers' }}
+        </li>
       </ul>
       <p class="note">A practice estimate, not an official SHL score.</p>
       <div class="actions">
@@ -121,12 +124,21 @@
           <ui-icon class="answer__chev" name="lucideChevronDown" size="18px" />
         </summary>
         <div class="answer__body">
-          @if (item.answered) {
-            <app-answer-review
-              [result]="item"
-              [whisper]="config()?.stt === 'whisper'"
-              [compact]="true"
-            />
+          @if (!item.answered) {
+            <p class="muted">
+              {{
+                isTest()
+                  ? 'Not answered, so it scores 0.'
+                  : 'Not answered, so it does not count towards your score.'
+              }}
+            </p>
+          }
+          <app-answer-review
+            [result]="item"
+            [answered]="item.answered"
+            [whisper]="config()?.stt === 'whisper'"
+          />
+          <div class="listen" role="group" aria-label="Listen again">
             @if (item.audioId) {
               <button type="button" class="btn btn--ghost btn--sm" (click)="play(item)">
                 <ui-icon
@@ -136,8 +148,48 @@
                 {{ playing() === item.questionId ? 'Stop' : 'Play my answer' }}
               </button>
             }
-          } @else {
-            <p class="muted">Not answered, so it scores 0.</p>
+            @if (modelAnswer(item.reveal)) {
+              <button type="button" class="btn btn--ghost btn--sm" (click)="hearModel(item)">
+                <ui-icon name="lucideVolume2" size="16px" /> Hear a model answer
+              </button>
+            }
+            @if (item.prompt.speak.length) {
+              <button type="button" class="btn btn--ghost btn--sm" (click)="hearQuestion(item)">
+                <ui-icon name="lucideRepeat" size="16px" /> Hear the question
+              </button>
+            }
+          </div>
+          @if (!reported().has(item.questionId)) {
+            <button
+              type="button"
+              class="link-btn"
+              [attr.aria-expanded]="reporting() === item.questionId"
+              (click)="toggleReport(item)"
+            >
+              Report a problem
+            </button>
+          }
+          @if (reporting() === item.questionId) {
+            <form class="report" (submit)="$event.preventDefault(); report(item)">
+              <fieldset>
+                <legend class="group-label">What is wrong with this question?</legend>
+                <div class="segmented">
+                  @for (opt of reportReasons; track opt[0]) {
+                    <label>
+                      <input
+                        type="radio"
+                        name="reason"
+                        [value]="opt[0]"
+                        [checked]="reportReason() === opt[0]"
+                        (change)="reportReason.set(opt[0])"
+                      />
+                      <span>{{ opt[1] }}</span>
+                    </label>
+                  }
+                </div>
+              </fieldset>
+              <button type="submit" class="btn btn--ghost btn--sm">Send report</button>
+            </form>
           }
         </div>
       </details>

@@ -62,6 +62,15 @@ function answer(
   return req;
 }
 
+/** Finishes the round and returns its report: the only place results appear. */
+async function finish(token: string, sessionId: string) {
+  const res = await request(app)
+    .post(`/api/practice/sessions/${sessionId}/finish`)
+    .set(bearer(token))
+    .expect(200);
+  return res.body;
+}
+
 const recordingCount = () =>
   mongoose.connection.db!.collection('recordings.files').countDocuments();
 
@@ -181,17 +190,19 @@ describe('voice practice', () => {
     const res = await answer(token, body.session.id, ids.short!, {
       transcript: 'There are 7 days.',
     }).expect(200);
-    expect(res.body.result).toMatchObject({
+    expect(res.body.progress).toEqual({ answered: 1, total: 1 });
+
+    const [item] = (await finish(token, body.session.id)).items;
+    expect(item).toMatchObject({
       score: 100,
       correct: true,
       sttSource: 'browser',
       transcript: 'There are 7 days.',
     });
-    expect(res.body.result.reveal).toMatchObject({ acceptedAnswers: ['seven'] });
-    expect(res.body.progress).toEqual({ answered: 1, total: 1 });
+    expect(item.reveal).toMatchObject({ acceptedAnswers: ['seven'] });
 
     const audio = await request(app)
-      .get(`/api/recordings/${res.body.result.audioId}`)
+      .get(`/api/recordings/${item.audioId}`)
       .set(bearer(token))
       .buffer(true)
       .parse((r, cb) => {
@@ -204,22 +215,16 @@ describe('voice practice', () => {
     expect(Buffer.compare(audio.body as Buffer, AUDIO)).toBe(0);
 
     const ranged = await request(app)
-      .get(`/api/recordings/${res.body.result.audioId}`)
+      .get(`/api/recordings/${item.audioId}`)
       .set(bearer(token))
       .set('Range', 'bytes=0-3')
       .expect(206);
     expect(ranged.headers['content-range']).toBe(`bytes 0-3/${AUDIO.length}`);
 
     const other = (await registerAndLogin({ email: 'other@example.com' })).accessToken;
-    await request(app)
-      .get(`/api/recordings/${res.body.result.audioId}`)
-      .set(bearer(other))
-      .expect(404);
+    await request(app).get(`/api/recordings/${item.audioId}`).set(bearer(other)).expect(404);
     const admin = (await createAdmin()).accessToken;
-    await request(app)
-      .get(`/api/recordings/${res.body.result.audioId}`)
-      .set(bearer(admin))
-      .expect(200);
+    await request(app).get(`/api/recordings/${item.audioId}`).set(bearer(admin)).expect(200);
   });
 
   it('prefers Whisper when configured, with timings and clarity', async () => {
@@ -236,26 +241,26 @@ describe('voice practice', () => {
     const prompt = body.prompts.find((p: { speak: { text: string }[] }) =>
       p.speak[0]!.text.startsWith('The bus'),
     );
-    const res = await answer(token, body.session.id, prompt.id, {
+    await answer(token, body.session.id, prompt.id, {
       transcript: 'something else entirely',
     }).expect(200);
     expect(whisper.calls).toBe(1);
-    expect(res.body.result).toMatchObject({
+    const report = await finish(token, body.session.id);
+    const item = report.items.find((i: { questionId: string }) => i.questionId === prompt.id);
+    expect(item).toMatchObject({
       sttSource: 'whisper',
       transcript: 'The bus leaves at half past seven.',
       correct: true,
     });
-    expect(res.body.result.metrics.clarity).toBeGreaterThan(80);
-    expect(res.body.result.alignment.every((o: { type: string }) => o.type === 'ok')).toBe(true);
+    expect(item.metrics.clarity).toBeGreaterThan(80);
+    expect(item.alignment.every((o: { type: string }) => o.type === 'ok')).toBe(true);
   });
 
   it('falls back to the browser transcript if Whisper fails, and cleans up when nothing is usable', async () => {
     setSttClient(new FakeWhisper(new AppError(429, 'STT_RATE_LIMITED', 'Quota used up')));
     const { body } = await start(token, { task: 'short_answer', count: 5 });
-    const fallback = await answer(token, body.session.id, ids.short!, {
-      transcript: 'seven',
-    }).expect(200);
-    expect(fallback.body.result.sttSource).toBe('browser');
+    await answer(token, body.session.id, ids.short!, { transcript: 'seven' }).expect(200);
+    expect((await finish(token, body.session.id)).items[0].sttSource).toBe('browser');
 
     const second = await start(token, { task: 'listen_complete', count: 5 });
     const failed = await answer(token, second.body.session.id, ids.blankWord!).expect(429);
@@ -280,10 +285,8 @@ describe('voice practice', () => {
   it('keeps only the first answer', async () => {
     const { body } = await start(token, { task: 'short_answer', count: 5 });
     await answer(token, body.session.id, ids.short!, { transcript: 'eight' }).expect(200);
-    const again = await answer(token, body.session.id, ids.short!, { transcript: 'seven' }).expect(
-      200,
-    );
-    expect(again.body.result.correct).toBe(false);
+    await answer(token, body.session.id, ids.short!, { transcript: 'seven' }).expect(200);
+    expect((await finish(token, body.session.id)).items[0].correct).toBe(false);
     expect(await recordingCount()).toBe(1);
     const q = await Question.findById(ids.short).lean();
     expect(q!.stats).toEqual({ attempts: 1, correct: 0 });
@@ -315,21 +318,22 @@ describe('voice practice', () => {
     });
     await answer(token, body.session.id, body.prompts[1].id, { transcript: 'hmm' });
 
-    const summary = await request(app)
-      .post(`/api/practice/sessions/${body.session.id}/finish`)
-      .set(bearer(token))
-      .expect(200);
-    expect(summary.body).toMatchObject({
+    const summary = await finish(token, body.session.id);
+    expect(summary).toMatchObject({
       mode: 'practice',
       task: 'repeat',
       total: 5,
       answered: 2,
       correct: 1,
     });
-    expect(summary.body.items).toHaveLength(5);
-    expect(summary.body.items[0]).toMatchObject({ answered: true });
-    expect(summary.body.skills.listening).toBeGreaterThan(0);
-    expect(summary.body.band.cefr).toBeDefined();
+    expect(summary.items).toHaveLength(5);
+    expect(summary.items[0]).toMatchObject({ answered: true });
+    expect(summary.skills.listening).toBeGreaterThan(0);
+    expect(summary.band.cefr).toBeDefined();
+    // Skipped questions still show the right answer, and do not lower a practice score.
+    expect(summary.items[4]).toMatchObject({ answered: false });
+    expect(summary.items[4].reveal.reference).toBe(body.prompts[4].speak[0].text);
+    expect(summary.overall).toBe(Math.round((summary.items[0].score + summary.items[1].score) / 2));
 
     const catalog = await request(app)
       .get('/api/practice/voice/catalog')
@@ -354,6 +358,33 @@ describe('voice practice', () => {
     });
   });
 
+  it('gives 10 questions a round and holds every result back until it is finished', async () => {
+    await Question.deleteMany({});
+    await seedQuestions(loadSeedQuestions().questions);
+    const { body } = await start(token, { task: 'short_answer' });
+    expect(body.prompts).toHaveLength(10);
+
+    const reply = await answer(token, body.session.id, body.prompts[0].id, {
+      transcript: 'no idea',
+    }).expect(200);
+    expect(reply.body).toEqual({ received: true, progress: { answered: 1, total: 10 } });
+    const during = await request(app)
+      .get(`/api/practice/sessions/${body.session.id}`)
+      .set(bearer(token))
+      .expect(200);
+    expect(during.body.answeredIds).toEqual([body.prompts[0].id]);
+    expect(JSON.stringify(during.body)).not.toMatch(/acceptedAnswers|reveal|score|transcript/);
+
+    const report = await finish(token, body.session.id);
+    expect(report.items).toHaveLength(10);
+    expect(report.items[0]).toMatchObject({
+      answered: true,
+      correct: false,
+      transcript: 'no idea',
+    });
+    expect(report.items[0].reveal.acceptedAnswers.length).toBeGreaterThan(0);
+  });
+
   it('runs a mock test without feedback until the end', async () => {
     await Question.deleteMany({});
     await seedQuestions(loadSeedQuestions().questions);
@@ -368,34 +399,22 @@ describe('voice practice', () => {
     const reply = await answer(token, res.body.session.id, first.id, {
       transcript: first.display,
     }).expect(200);
-    expect(reply.body).toEqual({
-      result: null,
-      received: true,
-      progress: { answered: 1, total: 30 },
-    });
+    expect(reply.body).toEqual({ received: true, progress: { answered: 1, total: 30 } });
 
     const during = await request(app)
       .get(`/api/practice/sessions/${res.body.session.id}`)
       .set(bearer(token))
       .expect(200);
-    expect(during.body.answers).toEqual([]);
+    expect(during.body).not.toHaveProperty('answers');
     expect(during.body.answeredIds).toEqual([first.id]);
 
-    const report = await request(app)
-      .post(`/api/practice/sessions/${res.body.session.id}/finish`)
-      .set(bearer(token))
-      .expect(200);
-    expect(report.body.sections[0]).toMatchObject({
+    const report = await finish(token, res.body.session.id);
+    expect(report.sections[0]).toMatchObject({
       title: 'Read aloud',
       answered: 1,
       total: 4,
     });
-    expect(report.body.overall).toBeLessThan(10); // 29 unanswered items count as 0
-    const after = await request(app)
-      .get(`/api/practice/sessions/${res.body.session.id}`)
-      .set(bearer(token))
-      .expect(200);
-    expect(after.body.answers).toHaveLength(1);
+    expect(report.overall).toBeLessThan(10); // 29 unanswered items count as 0
 
     const history = await request(app).get('/api/practice/tests').set(bearer(token)).expect(200);
     expect(history.body.items[0]).toMatchObject({ status: 'finished', answered: 1, total: 30 });

@@ -46,7 +46,7 @@ The full roadmap is in [docs/PLAN.md](docs/PLAN.md).
   logs out your other devices).
 - **Microphone check:** allow the mic, see a live level meter, record a 5-second test and play it
   back, and hear a sample question voice.
-- **Voice practice** (rounds of 5 or 10, any difficulty), with 9 tasks:
+- **Voice practice** (rounds of 10 questions, any difficulty), with 9 tasks:
 
   | Task              | Student hears                            | Student says                |
   | ----------------- | ---------------------------------------- | --------------------------- |
@@ -64,22 +64,24 @@ The full roadmap is in [docs/PLAN.md](docs/PLAN.md).
   - **Answers are recorded** in the browser and stored, then turned into text by Whisper on the
     server, or by the browser's own speech recognition when Whisper is not set up.
   - **Recording stops automatically** after a short silence on short tasks, or at the time limit.
-  - **Instant feedback**:
-    - a score out of 100, and your words coloured right / nearly / different / missed / extra;
-    - pace (words per minute), long pauses, filler words, time to start and clarity;
-    - the model answer, key points covered and tips;
-    - "Hear yourself" and "Hear a model answer" buttons.
-  - In practice you can hear a question once more; silent answers get a "Record again" offer.
+  - **Like the test:** each round is 10 questions, one after another. Answers upload in the background,
+    and nothing is scored on screen until the end.
+  - You can hear a question once more or skip it, silent answers get a "Record again" offer, and
+    "Finish now" ends a round early.
 
-- **Results page:** overall score, an estimated level (CEFR-like band, clearly a practice estimate),
-  skill bars (pronunciation, fluency, grammar & accuracy, listening, vocabulary) and every answer
-  with its recording.
+- **Results page**, after a practice round or a test:
+  - overall score, an estimated level (CEFR-like band, clearly a practice estimate) and skill bars
+    (pronunciation, fluency, grammar & accuracy, listening, vocabulary);
+  - every answer with its score, your words coloured right / nearly / different / missed / extra, pace,
+    long pauses, filler words, time to start and clarity;
+  - the right answer, key points covered and tips, also for questions you skipped;
+  - "Play my answer", "Hear a model answer", "Hear the question" and "Report a problem".
 - **Voice test:** 30 questions in 9 parts, about 18 minutes, like the SHL voice test:
   - each question plays once and recording starts after the beep;
   - there is no going back and no feedback until the end;
   - answers upload in the background;
   - the report adds a score for each part, and past tests are listed.
-- **Review my mistakes** rounds; "Report a problem" on any question.
+- **Review my mistakes** rounds with the questions you got wrong.
 - **Dashboard:** exam countdown, a practice streak and daily goal (counted in voice answers), the
   best test score, and tips for the voice test.
 - **Admin app › Question bank:**
@@ -218,36 +220,36 @@ All server settings are environment variables, checked at startup. They are docu
 
 ## API (so far)
 
-| Method      | Path                                 | Notes                                                                         |
-| ----------- | ------------------------------------ | ----------------------------------------------------------------------------- |
-| GET         | `/api/health`                        | API + database status                                                         |
-| POST        | `/api/auth/register`                 | Returns `{ user, accessToken }` + sets cookie                                 |
-| POST        | `/api/auth/login`                    | Same response as register                                                     |
-| POST        | `/api/auth/refresh`                  | Uses the refresh cookie; rotates it                                           |
-| POST        | `/api/auth/logout`                   | Revokes the refresh token                                                     |
-| GET         | `/api/auth/me`                       | Current user (Bearer token)                                                   |
-| POST        | `/api/auth/forgot-password`          | Always 200, so emails can't be discovered                                     |
-| POST        | `/api/auth/reset-password`           | Single-use token from the email                                               |
-| POST        | `/api/auth/change-password`          | Ends other sessions                                                           |
-|             | `/api/admin/auth/*`                  | The same routes for the admin app: admins only, no `register`, its own cookie |
-| GET / PATCH | `/api/users/me`                      | Read / update profile                                                         |
-| GET         | `/api/admin/users`                   | Admin only; `?q=&role=&page=&limit=`                                          |
-| GET         | `/api/practice/voice/catalog`        | Per task: questions, done, best and average score                             |
-| GET         | `/api/practice/voice/config`         | `{ stt: "whisper" \| "browser" }`                                             |
-| POST        | `/api/practice/sessions`             | `{ task, count, difficulty? }`, `{ mode: "review" }` or `{ mode: "test" }`    |
-| GET         | `/api/practice/sessions/:id`         | Resume: prompts to play (never the answers) and results so far                |
-| POST        | `/api/practice/sessions/:id/answers` | Multipart: `audio` + `questionId`, `durationMs` (+ browser transcript)        |
-| POST        | `/api/practice/sessions/:id/finish`  | Score, band, skills, parts (tests) and every answer                           |
-| GET         | `/api/practice/tests`                | Your voice tests with scores                                                  |
-| GET         | `/api/recordings/:id`                | A stored answer (owner or admin only; supports Range)                         |
-| GET         | `/api/users/me/stats?tz=`            | Streak, daily goal, totals (in your time zone)                                |
-| POST        | `/api/questions/:id/report`          | Flag a question for review                                                    |
-| GET         | `/api/admin/questions`               | Admin: list by status/type/topic + counts                                     |
-| GET         | `/api/admin/questions/ai-status`     | Admin: is the AI writer configured?                                           |
-| POST        | `/api/admin/questions/generate`      | Admin: AI drafts `{ type, tag, difficulty, count }`                           |
-| PUT         | `/api/admin/questions/:id`           | Admin: replace content (validated)                                            |
-| POST        | `/api/admin/questions/:id/status`    | Admin: publish / retire / back to draft                                       |
-| POST        | `/api/admin/questions/bulk-status`   | Admin: same for many questions                                                |
+| Method      | Path                                 | Notes                                                                                                          |
+| ----------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| GET         | `/api/health`                        | API + database status                                                                                          |
+| POST        | `/api/auth/register`                 | Returns `{ user, accessToken }` + sets cookie                                                                  |
+| POST        | `/api/auth/login`                    | Same response as register                                                                                      |
+| POST        | `/api/auth/refresh`                  | Uses the refresh cookie; rotates it                                                                            |
+| POST        | `/api/auth/logout`                   | Revokes the refresh token                                                                                      |
+| GET         | `/api/auth/me`                       | Current user (Bearer token)                                                                                    |
+| POST        | `/api/auth/forgot-password`          | Always 200, so emails can't be discovered                                                                      |
+| POST        | `/api/auth/reset-password`           | Single-use token from the email                                                                                |
+| POST        | `/api/auth/change-password`          | Ends other sessions                                                                                            |
+|             | `/api/admin/auth/*`                  | The same routes for the admin app: admins only, no `register`, its own cookie                                  |
+| GET / PATCH | `/api/users/me`                      | Read / update profile                                                                                          |
+| GET         | `/api/admin/users`                   | Admin only; `?q=&role=&page=&limit=`                                                                           |
+| GET         | `/api/practice/voice/catalog`        | Per task: questions, done, best and average score                                                              |
+| GET         | `/api/practice/voice/config`         | `{ stt: "whisper" \| "browser" }`                                                                              |
+| POST        | `/api/practice/sessions`             | `{ task, count?, difficulty? }` (10 questions unless `count` is 5), `{ mode: "review" }` or `{ mode: "test" }` |
+| GET         | `/api/practice/sessions/:id`         | Resume: prompts to play and which are answered (never the answers or scores)                                   |
+| POST        | `/api/practice/sessions/:id/answers` | Multipart: `audio` + `questionId`, `durationMs` (+ browser transcript); returns progress only                  |
+| POST        | `/api/practice/sessions/:id/finish`  | Ends the round: score, band, skills, parts (tests) and every answer                                            |
+| GET         | `/api/practice/tests`                | Your voice tests with scores                                                                                   |
+| GET         | `/api/recordings/:id`                | A stored answer (owner or admin only; supports Range)                                                          |
+| GET         | `/api/users/me/stats?tz=`            | Streak, daily goal, totals (in your time zone)                                                                 |
+| POST        | `/api/questions/:id/report`          | Flag a question for review                                                                                     |
+| GET         | `/api/admin/questions`               | Admin: list by status/type/topic + counts                                                                      |
+| GET         | `/api/admin/questions/ai-status`     | Admin: is the AI writer configured?                                                                            |
+| POST        | `/api/admin/questions/generate`      | Admin: AI drafts `{ type, tag, difficulty, count }`                                                            |
+| PUT         | `/api/admin/questions/:id`           | Admin: replace content (validated)                                                                             |
+| POST        | `/api/admin/questions/:id/status`    | Admin: publish / retire / back to draft                                                                        |
+| POST        | `/api/admin/questions/bulk-status`   | Admin: same for many questions                                                                                 |
 
 Errors always look like `{ "error": { "code", "message", "details"? } }`; validation errors include
 `details.fields` with a message per field.
@@ -331,7 +333,7 @@ The API tests fail if any seed item breaks a rule.
 - Rate limits on login, register and password reset; Helmet security headers; CORS allowlist; Zod
   validation on every input.
 - Answer keys (accepted answers, corrections, missing words) are never sent to the browser before
-  a question is answered. Answers are checked on the server, and each answer counts only once.
+  the round is finished. Answers are checked on the server, and each answer counts only once.
   (The text of a listening question does reach the browser, because the browser speaks it, but it
   is not shown on screen.)
 - Recordings need consent at sign-up. Only their owner or an admin can play them, uploads are limited
