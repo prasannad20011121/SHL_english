@@ -1,0 +1,51 @@
+<div class="auth">
+  <aside class="showcase" aria-label="About {{ appName }}">
+    <a class="brand" routerLink="/login">
+      <span class="brand__mark"><ui-icon name="lucideAudioLines" size="22px" /></span>
+      <span class="brand__name">{{ appName }}</span>
+    </a>
+
+    <p class="showcase__headline display">
+      Good questions,<br />
+      <span class="highlight">better practice.</span>
+    </p>
+    <p class="showcase__lead">
+      Review drafts, publish questions and look after the people using SHL English Practice.
+    </p>
+
+    <div class="bento" aria-hidden="true">
+      <div class="tile tile--lavender bento__hero rise" style="--i: 1">
+        <ui-icon name="lucideBookOpen" size="40px" />
+        <strong>Question bank</strong>
+        <span>Review, edit, publish and retire</span>
+      </div>
+      <div class="tile tile--peach rise" style="--i: 2">
+        <ui-icon name="lucideUsers" size="26px" />
+        <strong>Users</strong>
+      </div>
+      <div class="tile tile--mint rise" style="--i: 3">
+        <ui-icon name="lucideVolume2" size="26px" />
+        <strong>Hear it as learners do</strong>
+      </div>
+      <div class="tile tile--butter bento__wide rise" style="--i: 4">
+        <ui-icon name="lucideSparkles" size="24px" />
+        <strong>AI drafts, approved by you</strong>
+      </div>
+    </div>
+  </aside>
+
+  <main class="panel">
+    <div class="panel__card rise">
+      <router-outlet />
+    </div>
+  </main>
+
+  <button
+    type="button"
+    class="icon-btn theme-toggle"
+    [attr.aria-label]="theme.label()"
+    (click)="theme.cycle()"
+  >
+    <ui-icon [name]="theme.icon()" />
+  </button>
+</div>

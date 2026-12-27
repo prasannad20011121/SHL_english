@@ -1,0 +1,94 @@
+<div class="app">
+  @if (!isHandset()) {
+    <aside class="sidebar">
+      <a class="brand" routerLink="/questions">
+        <span class="brand__mark"><ui-icon name="lucideAudioLines" size="22px" /></span>
+        <span class="brand__name">SHL English<small>Admin</small></span>
+      </a>
+
+      <nav class="nav" aria-label="Main">
+        @for (item of nav; track item.link) {
+          <a
+            class="nav__item"
+            [routerLink]="item.link"
+            routerLinkActive="is-active"
+            ariaCurrentWhenActive="page"
+          >
+            <ui-icon [name]="item.icon" />
+            <span class="nav__label">{{ item.label }}</span>
+          </a>
+        }
+      </nav>
+    </aside>
+  }
+
+  <div class="main">
+    <header class="topbar">
+      @if (isHandset()) {
+        <a class="brand brand--compact" routerLink="/questions" aria-label="{{ appName }} home">
+          <span class="brand__mark"><ui-icon name="lucideAudioLines" size="20px" /></span>
+        </a>
+      }
+      <span class="spacer"></span>
+      <button
+        type="button"
+        class="icon-btn"
+        [attr.aria-label]="theme.label()"
+        (click)="theme.cycle()"
+      >
+        <ui-icon [name]="theme.icon()" />
+      </button>
+      <button type="button" class="account-btn" [cdkMenuTriggerFor]="accountMenu">
+        <ui-avatar [name]="user()?.name" size="36px" />
+        <span class="account-btn__name">{{ firstName() }}</span>
+        <span class="sr-only">, account menu</span>
+        <ui-icon name="lucideChevronDown" size="18px" />
+      </button>
+    </header>
+
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+
+  @if (isHandset()) {
+    <nav class="tabbar" aria-label="Main">
+      @for (item of nav; track item.link) {
+        <a
+          class="tab"
+          [routerLink]="item.link"
+          routerLinkActive="is-active"
+          ariaCurrentWhenActive="page"
+        >
+          <span class="tab__icon"><ui-icon [name]="item.icon" size="22px" /></span>
+          <span>{{ item.short }}</span>
+        </a>
+      }
+    </nav>
+  }
+</div>
+
+<ng-template #accountMenu>
+  <div class="menu" cdkMenu>
+    <div class="menu__head">
+      <ui-avatar [name]="user()?.name" size="44px" />
+      <div>
+        <strong>{{ user()?.name }}</strong>
+        <small>{{ user()?.email }}</small>
+      </div>
+    </div>
+    <a class="menu__item" cdkMenuItem routerLink="/account">
+      <ui-icon name="lucideUser" size="18px" />
+      Account
+    </a>
+    <button
+      class="menu__item menu__item--danger"
+      type="button"
+      cdkMenuItem
+      (cdkMenuItemTriggered)="logout()"
+    >
+      <ui-icon name="lucideLogOut" size="18px" />
+      Log out
+    </button>
+  </div>
+</ng-template>

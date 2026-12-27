@@ -1,0 +1,174 @@
+<section class="tile tile--sky hero rise" aria-labelledby="account-title">
+  <ui-avatar [name]="user()?.name" size="84px" />
+  <div class="hero__text">
+    <h1 id="account-title" class="title">{{ user()?.name }}</h1>
+    <p>{{ user()?.email }}</p>
+    <div class="hero__pills">
+      <span class="pill">
+        <ui-icon name="lucideShieldCheck" size="15px" />
+        Admin
+      </span>
+      <span class="pill">
+        <ui-icon name="lucideSparkles" size="15px" />
+        Joined {{ user()?.createdAt | date: 'MMM y' }}
+      </span>
+    </div>
+  </div>
+</section>
+
+<form [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate>
+  <div class="grid">
+    <section class="card rise" style="--i: 1" aria-labelledby="details-title">
+      <h2 id="details-title" class="card__title">
+        <span class="card__icon tile--lavender"><ui-icon name="lucideUser" size="18px" /></span>
+        Your details
+      </h2>
+      @if (profileError(); as message) {
+        <p class="alert alert--error" role="alert">
+          <ui-icon name="lucideCircleAlert" />
+          {{ message }}
+        </p>
+      }
+      <div class="form-stack">
+        <ui-field
+          label="Full name"
+          [error]="
+            fieldError(profileForm.controls.name, {
+              required: 'Name is required',
+              minlength: 'Name must be at least 2 characters',
+            })
+          "
+        >
+          <input uiInput formControlName="name" autocomplete="name" />
+        </ui-field>
+        <ui-field label="Email" hint="Email can't be changed">
+          <input uiInput type="email" [value]="user()?.email ?? ''" disabled />
+        </ui-field>
+      </div>
+    </section>
+
+    <section class="card rise" style="--i: 2" aria-labelledby="preview-title">
+      <h2 id="preview-title" class="card__title">
+        <span class="card__icon tile--peach"><ui-icon name="lucideVolume2" size="18px" /></span>
+        Question previews
+      </h2>
+      <div class="form-stack">
+        <div>
+          <span class="group-label" id="accent-label">Accent for previews</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="accent-label">
+            @for (accent of accents; track accent[0]) {
+              <label>
+                <input type="radio" formControlName="ttsAccent" [value]="accent[0]" />
+                <span>{{ accent[1] }}</span>
+              </label>
+            }
+          </div>
+          <p class="note">
+            Used when you press Listen on a question. Learners pick their own accent.
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="save-bar" [class.is-dirty]="profileForm.dirty">
+    <span class="save-bar__text">
+      {{ profileForm.dirty ? 'You have unsaved changes' : 'All changes saved' }}
+    </span>
+    @if (profileForm.dirty) {
+      <button class="btn btn--ghost btn--sm" type="button" (click)="cancelProfile()">Cancel</button>
+    }
+    <button
+      class="btn btn--primary btn--sm"
+      type="submit"
+      [class.is-loading]="savingProfile()"
+      [disabled]="savingProfile() || profileForm.pristine"
+    >
+      Save changes
+    </button>
+  </div>
+</form>
+
+<section class="card password rise" style="--i: 3" aria-labelledby="password-title">
+  <h2 id="password-title" class="card__title">
+    <span class="card__icon tile--mint"><ui-icon name="lucideShieldCheck" size="18px" /></span>
+    Change password
+  </h2>
+  <p class="note">Changing your password logs you out on all other devices.</p>
+  @if (passwordError(); as message) {
+    <p class="alert alert--error" role="alert">
+      <ui-icon name="lucideCircleAlert" />
+      {{ message }}
+    </p>
+  }
+  <form [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+    <div class="form-grid">
+      <ui-field
+        label="Current password"
+        [error]="
+          fieldError(passwordForm.controls.currentPassword, {
+            required: 'Current password is required',
+          })
+        "
+      >
+        <input
+          uiInput
+          [type]="hidePassword() ? 'password' : 'text'"
+          formControlName="currentPassword"
+          autocomplete="current-password"
+        />
+        <button
+          uiSuffix
+          type="button"
+          class="icon-btn"
+          (click)="hidePassword.set(!hidePassword())"
+          [attr.aria-label]="hidePassword() ? 'Show passwords' : 'Hide passwords'"
+        >
+          <ui-icon [name]="hidePassword() ? 'lucideEye' : 'lucideEyeOff'" />
+        </button>
+      </ui-field>
+      <div>
+        <ui-field
+          label="New password"
+          [error]="
+            fieldError(passwordForm.controls.newPassword, { required: 'New password is required' })
+          "
+          hint="8+ characters with a letter and a number"
+        >
+          <input
+            uiInput
+            [type]="hidePassword() ? 'password' : 'text'"
+            formControlName="newPassword"
+            autocomplete="new-password"
+          />
+        </ui-field>
+        <ui-password-meter class="meter-gap" [value]="passwordForm.controls.newPassword.value" />
+      </div>
+      <ui-field
+        label="Confirm new password"
+        [error]="
+          fieldError(passwordForm.controls.confirmPassword, {
+            required: 'Please confirm your new password',
+          })
+        "
+      >
+        <input
+          uiInput
+          [type]="hidePassword() ? 'password' : 'text'"
+          formControlName="confirmPassword"
+          autocomplete="new-password"
+        />
+      </ui-field>
+    </div>
+    <div class="form-actions">
+      <button
+        class="btn btn--primary"
+        type="submit"
+        [class.is-loading]="savingPassword()"
+        [disabled]="savingPassword()"
+      >
+        Update password
+      </button>
+    </div>
+  </form>
+</section>

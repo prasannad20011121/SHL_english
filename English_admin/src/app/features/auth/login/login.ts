@@ -1,0 +1,50 @@
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { apiErrorMessage } from '../../../core/api/api-error';
+import { AuthService } from '../../../core/auth/auth.service';
+import { fieldError, safeReturnUrl } from '../../../core/forms/form-utils';
+import { UiField, UiInput, UiSuffix } from '../../../ui/field/field';
+import { UiIcon } from '../../../ui/icon/icon';
+
+@Component({
+  selector: 'app-login',
+  imports: [ReactiveFormsModule, RouterLink, UiField, UiInput, UiSuffix, UiIcon],
+  templateUrl: './login.html',
+})
+export class LoginPage {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  /** Query params, bound by the router. */
+  readonly returnUrl = input<string>();
+  readonly expired = input<string>();
+
+  protected readonly fieldError = fieldError;
+  protected readonly loading = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly hidePassword = signal(true);
+  protected readonly showExpired = computed(() => !!this.expired() && !this.error());
+
+  protected readonly form = inject(NonNullableFormBuilder).group({
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', Validators.required],
+  });
+
+  protected submit(): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    const { email, password } = this.form.getRawValue();
+    this.loading.set(true);
+    this.error.set(null);
+    this.auth.login(email.trim(), password).subscribe({
+      next: () => void this.router.navigateByUrl(safeReturnUrl(this.returnUrl()) ?? '/questions'),
+      error: (err: unknown) => {
+        this.error.set(apiErrorMessage(err));
+        this.loading.set(false);
+      },
+    });
+  }
+}
