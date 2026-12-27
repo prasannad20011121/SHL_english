@@ -110,10 +110,11 @@ describe('TtsService', () => {
     expect(tts.speaking()).toBe(false);
   });
 
-  it("follows the student's accent setting", () => {
+  it('follows the accent setting', async () => {
     const tts = TestBed.inject(TtsService);
-    expect(tts.voiceName()).toBe('Google UK English Female');
+    await tts.play([{ text: 'Before.' }]);
     user.set({ ...testUser, settings: { ttsAccent: 'en-IN' } });
-    expect(tts.voiceName()).toBe('Rishi');
+    await tts.play([{ text: 'After.' }]);
+    expect(spoken.map((u) => u.voice!.name)).toEqual(['Google UK English Female', 'Rishi']);
   });
 });

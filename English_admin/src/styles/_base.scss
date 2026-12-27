@@ -92,10 +92,6 @@ textarea {
   text-transform: uppercase;
 }
 
-.muted {
-  color: var(--ink-2);
-}
-
 .sr-only {
   position: absolute;
   width: 1px;
@@ -194,12 +190,6 @@ textarea {
     margin-top: 6px;
     color: var(--ink-2);
   }
-}
-
-.section-title {
-  margin: 36px 0 14px;
-  font-size: 22px;
-  letter-spacing: -0.02em;
 }
 
 /** Placeholder card while a page loads. */

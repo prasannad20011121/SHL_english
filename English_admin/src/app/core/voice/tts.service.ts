@@ -11,9 +11,6 @@ export interface VoiceChoice {
   rate: number;
 }
 
-/** Tone kinds: `start` marks "speak now"; `blank` stands in for a missing word (softer, lower). */
-export type ToneKind = 'start' | 'blank';
-
 const QUALITY_HINTS = /natural|neural|online|google|premium|enhanced|siri/i;
 
 const normLang = (lang: string) => lang.replace('_', '-').toLowerCase();
@@ -107,11 +104,6 @@ export class TtsService {
     return this.auth.user()?.settings.ttsAccent ?? 'en-IN';
   }
 
-  /** Name of the voice used for the narrator (for the mic-check page). */
-  voiceName(): string | null {
-    return chooseVoices(this.voices, this.accent()).narrator.voice?.name ?? null;
-  }
-
   /** Plays the parts in order. Resolves when done, or early when cancelled. */
   async play(parts: SpeakPart[]): Promise<void> {
     this.cancel();
@@ -122,7 +114,7 @@ export class TtsService {
       for (const part of parts) {
         if (run !== this.run) return;
         if ('beep' in part) {
-          await this.tone('blank');
+          await this.blankTone();
         } else if ('pauseMs' in part) {
           await wait(part.pauseMs);
         } else {
@@ -137,38 +129,30 @@ export class TtsService {
     }
   }
 
-  /** Speaks one piece of text with the narrator voice. */
-  say(text: string): Promise<void> {
-    return this.play([{ text }]);
-  }
-
   cancel(): void {
     this.run++;
     if (this.supported) window.speechSynthesis.cancel();
     this.speaking.set(false);
   }
 
-  /** A short tone made with the Web Audio API. */
-  async tone(kind: ToneKind): Promise<void> {
+  /** The soft tone that stands in for a missing word, made with the Web Audio API. */
+  private async blankTone(): Promise<void> {
     const ctx = this.context();
-    if (!ctx) return wait(kind === 'start' ? 250 : 650);
+    if (!ctx) return wait(650);
     if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
-    const spec =
-      kind === 'start'
-        ? { freq: 880, type: 'sine' as OscillatorType, ms: 220, gain: 0.25 }
-        : { freq: 392, type: 'triangle' as OscillatorType, ms: 600, gain: 0.18 };
+    const ms = 600;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = spec.type;
-    osc.frequency.value = spec.freq;
+    osc.type = 'triangle';
+    osc.frequency.value = 392;
     const t = ctx.currentTime;
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(spec.gain, t + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + spec.ms / 1000);
+    gain.gain.exponentialRampToValueAtTime(0.18, t + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
     osc.connect(gain).connect(ctx.destination);
     osc.start(t);
-    osc.stop(t + spec.ms / 1000 + 0.02);
-    await wait(spec.ms + 80);
+    osc.stop(t + ms / 1000 + 0.02);
+    await wait(ms + 80);
   }
 
   private context(): AudioContext | null {

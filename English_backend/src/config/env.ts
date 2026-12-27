@@ -120,7 +120,6 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
-export type Env = typeof env;
 
 export const appUrls = { learner: env.LEARNER_APP_URL, admin: env.ADMIN_APP_URL } as const;
 

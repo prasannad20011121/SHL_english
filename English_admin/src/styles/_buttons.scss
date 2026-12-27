@@ -46,11 +46,6 @@
     }
   }
 
-  &--soft {
-    --btn-bg: color-mix(in srgb, var(--surface) 55%, transparent);
-    --btn-fg: inherit;
-  }
-
   &--ghost {
     --btn-bg: transparent;
     --btn-fg: var(--ink);

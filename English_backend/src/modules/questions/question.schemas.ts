@@ -23,7 +23,6 @@ export const VOICE_TYPES = [
 
 export const QUESTION_TYPES = [...WRITTEN_TYPES, ...VOICE_TYPES] as const;
 export type QuestionType = (typeof QUESTION_TYPES)[number];
-export type VoiceType = (typeof VOICE_TYPES)[number];
 
 export const TAGS = [
   'articles',

@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType } from 'mongoose';
+import { Schema, model } from 'mongoose';
 
 /** The two web apps. Each has its own login, cookie and sessions. */
 export const CLIENT_APPS = ['learner', 'admin'] as const;
@@ -31,5 +31,4 @@ const refreshTokenSchema = new Schema(
 // MongoDB deletes expired sessions automatically.
 refreshTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
-export type RefreshTokenFields = InferSchemaType<typeof refreshTokenSchema>;
 export const RefreshToken = model('RefreshToken', refreshTokenSchema);

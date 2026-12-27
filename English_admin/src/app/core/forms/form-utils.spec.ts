@@ -2,13 +2,10 @@ import { FormControl, FormGroup, Validators } from '@angular/forms';
 import {
   applyServerErrors,
   fieldError,
-  fromIsoDate,
-  isoDay,
   matchFields,
   passwordScore,
   passwordStrength,
   safeReturnUrl,
-  toIsoDate,
 } from './form-utils';
 
 describe('form utils', () => {
@@ -35,13 +32,6 @@ describe('form utils', () => {
     const form = new FormGroup({ email: new FormControl('a@b.co') });
     expect(applyServerErrors(form, { email: 'Taken', unknown: 'x' })).toBe(true);
     expect(form.controls.email.getError('server')).toBe('Taken');
-  });
-
-  it('converts dates without time-zone shifts', () => {
-    expect(toIsoDate(new Date(2027, 0, 5))).toBe('2027-01-05');
-    expect(fromIsoDate('2027-01-05T00:00:00.000Z')?.getDate()).toBe(5);
-    expect(toIsoDate(null)).toBeNull();
-    expect(fromIsoDate(null)).toBeNull();
   });
 
   it('only allows in-app return URLs', () => {
@@ -71,10 +61,5 @@ describe('form utils', () => {
     expect(passwordScore('Secret123')).toBe(3);
     expect(passwordScore('secret123456')).toBe(3);
     expect(passwordScore('secret12!')).toBe(3);
-  });
-
-  it('extracts the calendar day for date inputs', () => {
-    expect(isoDay('2027-01-15T00:00:00.000Z')).toBe('2027-01-15');
-    expect(isoDay(null)).toBe('');
   });
 });

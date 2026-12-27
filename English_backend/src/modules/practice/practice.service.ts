@@ -18,8 +18,6 @@ import { computeStreak, dayKey, safeTimeZone, weekActivity } from './stats.js';
 type StoredQuestion = QuestionFields & { _id: Types.ObjectId };
 
 export const DAILY_GOAL = 5;
-/** An answer scoring at least this counts as "correct" (streaks, reviews). */
-export const PASS_MARK = 60;
 
 const oid = (id: string | Types.ObjectId) => new Types.ObjectId(String(id));
 const sessionNotFound = () => AppError.notFound('Practice session not found.');

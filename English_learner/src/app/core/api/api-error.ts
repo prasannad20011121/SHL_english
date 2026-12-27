@@ -19,10 +19,6 @@ export function apiErrorMessage(
   return body(err)?.message ?? fallback;
 }
 
-export function apiErrorCode(err: unknown): string | undefined {
-  return body(err)?.code;
-}
-
 /** Per-field messages from a 400/409 response, keyed by field path. */
 export function apiFieldErrors(err: unknown): Record<string, string> {
   return body(err)?.details?.fields ?? {};

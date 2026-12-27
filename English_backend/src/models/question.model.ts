@@ -1,4 +1,4 @@
-import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mongoose';
+import { Schema, model, type InferSchemaType } from 'mongoose';
 import { QUESTION_TYPES, TAGS } from '../modules/questions/question.schemas.js';
 
 export const QUESTION_STATUSES = ['draft', 'published', 'flagged', 'retired'] as const;
@@ -78,5 +78,4 @@ questionSchema.index({ type: 1, status: 1, difficulty: 1 });
 questionSchema.index({ tags: 1 });
 
 export type QuestionFields = InferSchemaType<typeof questionSchema>;
-export type QuestionDoc = HydratedDocument<QuestionFields>;
 export const Question = model('Question', questionSchema);

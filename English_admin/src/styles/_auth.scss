@@ -23,19 +23,3 @@
   margin-top: -6px;
   font-size: 14px;
 }
-
-.consent {
-  margin: 4px 0 4px;
-  padding: 16px;
-  border-radius: 18px;
-  background: var(--mint);
-  color: var(--mint-ink);
-  font-size: 14px;
-  font-weight: 500;
-
-  &__error {
-    margin: 10px 0 0 34px;
-    color: var(--danger);
-    font-weight: 600;
-  }
-}

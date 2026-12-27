@@ -104,8 +104,3 @@ export const TASKS: Record<VoiceTask, TaskInfo> = {
     replayable: false,
   },
 };
-
-/** The task a question type belongs to (inverse of TASKS), for questions met outside a task. */
-export function taskForType(type: QuestionType): VoiceTask | null {
-  return (VOICE_TASKS.find((t) => TASKS[t].questionType === type) as VoiceTask | undefined) ?? null;
-}

@@ -2,7 +2,6 @@ import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mong
 import { VOICE_TASKS } from '../modules/voice/tasks.js';
 
 export const PRACTICE_MODES = ['practice', 'review', 'test'] as const;
-export type PracticeMode = (typeof PRACTICE_MODES)[number];
 
 const itemSchema = new Schema(
   {

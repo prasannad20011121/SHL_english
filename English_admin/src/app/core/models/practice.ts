@@ -28,5 +28,3 @@ export type Tag =
   | 'fluency'
   | 'listening'
   | 'comprehension';
-
-export type ReportReason = 'wrong_answer' | 'unclear' | 'typo' | 'other';

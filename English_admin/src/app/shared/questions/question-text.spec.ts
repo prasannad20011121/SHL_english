@@ -1,4 +1,4 @@
-import { blankText, formatDuration, isEmptyOption, splitBlank, splitTarget } from './question-text';
+import { blankText, isEmptyOption, splitBlank, splitTarget } from './question-text';
 
 describe('question text helpers', () => {
   it('splits around the blank', () => {
@@ -25,10 +25,5 @@ describe('question text helpers', () => {
     expect(isEmptyOption('the')).toBe(false);
     expect(blankText('(no word needed)')).toBe('—');
     expect(blankText('an')).toBe('an');
-  });
-
-  it('formats durations', () => {
-    expect(formatDuration(42_400)).toBe('42s');
-    expect(formatDuration(125_000)).toBe('2m 05s');
   });
 });

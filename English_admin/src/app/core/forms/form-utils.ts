@@ -81,25 +81,6 @@ export function passwordScore(value: string): 0 | 1 | 2 | 3 {
   return value.length >= 12 || hasMixedCase || hasSymbol ? 3 : 2;
 }
 
-/** `YYYY-MM-DD…` from the API → `YYYY-MM-DD` for a native date input ('' when empty). */
-export function isoDay(value: string | null | undefined): string {
-  return value?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? '';
-}
-
-/** Local calendar date → `YYYY-MM-DD` (no time-zone shift). */
-export function toIsoDate(date: Date | null | undefined): string | null {
-  if (!date) return null;
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const dd = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${mm}-${dd}`;
-}
-
-/** `YYYY-MM-DD…` from the API → a local Date for that calendar day. */
-export function fromIsoDate(value: string | null | undefined): Date | null {
-  const m = value?.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
-}
-
 /** Only allow in-app paths as redirect targets (prevents open redirects). */
 export function safeReturnUrl(url: string | null | undefined): string | null {
   return url && url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/\\') ? url : null;
